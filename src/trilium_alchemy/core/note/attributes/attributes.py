@@ -32,11 +32,11 @@ class OwnedAttributes(
     _child_cls = BaseAttribute
     _owner_field = "_note"
 
-    def __str__(self):
+    def __repr__(self) -> str:
         if self._entity_list is not None and len(self._entity_list) > 0:
             s = "\n".join([str(e) for e in self._entity_list])
         else:
-            s = "No attributes"
+            s = "None"
         return f"{s}"
 
     @property

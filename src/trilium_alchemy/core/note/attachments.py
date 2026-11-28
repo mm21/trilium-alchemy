@@ -528,10 +528,10 @@ class Attachments(BaseEntityList[Attachment]):
     # whether the working list has been populated from the server yet
     _fetched: bool = False
 
-    def __str__(self):
+    def __repr__(self) -> str:
         if self._entity_list is not None and len(self._entity_list) > 0:
             return "\n".join(str(e) for e in self._entity_list)
-        return "No attachments"
+        return "None"
 
     @property
     def _norm_entity_list(self) -> list[Attachment]:

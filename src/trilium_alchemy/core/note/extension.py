@@ -151,7 +151,7 @@ class BaseEntityList[EntityT: OrderedEntity](
     Working list of entity objects, or None if not currently setup.
     """
 
-    def __str__(self) -> str:
+    def __repr__(self) -> str:
         return (
             f"List: {None if self._entity_list is None else pformat(self._entity_list)}"
         )
@@ -329,7 +329,7 @@ class BaseEntitySet[EntityT: BaseEntity](
     Working set of entity objects, or None if not currently setup.
     """
 
-    def __str__(self) -> str:
+    def __repr__(self) -> str:
         return f"Set: {None if self._entity_set is None else pformat(self._entity_set)}"
 
     def __contains__(self, entity: object) -> bool:
