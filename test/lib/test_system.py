@@ -23,7 +23,7 @@ def test_system(session: Session, note: Note):
 
     # only built-in system note since no category attributes are set
     assert len(system.children) == 1
-    assert system.children[0].title == "TriliumAlchemySystemNote"
+    assert system.children[0].title == ".TriliumAlchemySystem"
     assert [c.title for c in system.children[0].children] == ["Stylesheets"]
 
 

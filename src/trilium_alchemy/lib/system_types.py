@@ -135,6 +135,8 @@ class BaseSystemNote(BaseDeclarativeNote):
     List of {obj}`FrontendScript` or {obj}`BackendScript` subclasses.
     """
 
+    title_ = ".System"
+
     def init(self, attributes: list[BaseAttribute], children: list[Branch]):
         _ = attributes
         self._add_category(children, Templates, "templates")
@@ -200,6 +202,7 @@ class TriliumAlchemySystemNote(BaseSystemNote):
     """
 
     stylesheets = [TriliumAlchemyStylesheetNote]
+    title_ = ".TriliumAlchemySystem"
 
 
 class BaseRootSystemNote(BaseSystemNote):
