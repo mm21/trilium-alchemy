@@ -5,7 +5,7 @@ Decorators to add attributes and children declaratively.
 from __future__ import annotations
 
 from functools import wraps
-from typing import Callable, Literal
+from typing import Callable, Literal, overload
 
 from ..attribute import BaseAttribute
 from ..branch.branch import Branch
@@ -18,6 +18,11 @@ __all__ = [
     "relation_def",
     "children",
     "child",
+]
+
+
+type _NonNumberValueType = Literal[
+    "text", "multiline", "boolean", "date", "datetime", "url", "color"
 ]
 
 
@@ -43,12 +48,12 @@ def check_name(name: str, accumulate=False):
     return _check_name
 
 
-def label(
+def label[MixinT: BaseDeclarativeMixin](
     name: str,
     value: str = "",
     inheritable: bool = False,
     accumulate: bool = False,
-):
+) -> Callable[[type[MixinT]], type[MixinT]]:
     """
     Adds a {obj}`Label` to a {obj}`BaseDeclarativeNote` or {obj}`BaseDeclarativeMixin`
     subclass.
@@ -85,12 +90,12 @@ def label(
     return _patch_init_decl(init, doc=f"- `#{label_doc}`")
 
 
-def relation(
+def relation[MixinT: BaseDeclarativeMixin](
     name: str,
     target_cls: type[BaseDeclarativeNote],
     inheritable: bool = False,
     accumulate: bool = False,
-):
+) -> Callable[[type[MixinT]], type[MixinT]]:
     """
     Adds a {obj}`Relation` to a {obj}`BaseDeclarativeNote` or
     {obj}`BaseDeclarativeMixin` subclass.
@@ -141,17 +146,44 @@ def relation(
     return _patch_init_decl(init, doc=f"- {doc}")
 
 
-def label_def(
+@overload
+def label_def[MixinT: BaseDeclarativeMixin](
     name: str,
+    *,
     promoted: bool = True,
     multi: bool = False,
-    value_type: Literal[
-        "text", "number", "boolean", "date", "datetime", "url"
-    ] = "text",
+    value_type: _NonNumberValueType = "text",
     inheritable: bool = False,
     accumulate: bool = False,
     alias: str | None = None,
-):
+) -> Callable[[type[MixinT]], type[MixinT]]: ...
+
+
+@overload
+def label_def[MixinT: BaseDeclarativeMixin](
+    name: str,
+    *,
+    promoted: bool = True,
+    multi: bool = False,
+    value_type: Literal["number"],
+    precision: int | None = None,
+    inheritable: bool = False,
+    accumulate: bool = False,
+    alias: str | None = None,
+) -> Callable[[type[MixinT]], type[MixinT]]: ...
+
+
+def label_def[MixinT: BaseDeclarativeMixin](
+    name: str,
+    *,
+    promoted: bool = True,
+    multi: bool = False,
+    value_type: _NonNumberValueType | Literal["number"] = "text",
+    precision: int | None = None,
+    inheritable: bool = False,
+    accumulate: bool = False,
+    alias: str | None = None,
+) -> Callable[[type[MixinT]], type[MixinT]]:
     """
     Adds a {obj}`Label` definition (promoted label) to a {obj}`BaseDeclarativeNote` or
     {obj}`BaseDeclarativeMixin` subclass.
@@ -169,10 +201,17 @@ def label_def(
     :param promoted: Show in UI
     :param multi: Allow multiple labels with this name in UI
     :param value_type: Type of label value
+    :param precision: Number of digits following decimal point; only applies if `value_type = "number"`{l=python}
     :param inheritable: Whether label should be inherited to children
     :param accumulate: Whether label should be added if an attribute with this name already exists from a subclassed {obj}`BaseDeclarativeNote` or {obj}`BaseDeclarativeMixin`
     :param alias: Display name to show in UI instead of label name; may contain spaces and punctuation
+    :raises ValueError: If `precision` is passed and `value_type` is not `"number"`{l=python}
     """
+    if precision is not None and value_type != "number":
+        raise ValueError(
+            f"precision only applies to value_type 'number', not '{value_type}'"
+        )
+
     name = f"label:{name}"
 
     params = []
@@ -188,13 +227,19 @@ def label_def(
     else:
         params.append("single")
 
-    params.append(value_type)
+    if value_type == "multiline":
+        params.append("textarea")
+    else:
+        params.append(value_type)
+
+    if precision is not None:
+        params.append(f"precision={precision}")
 
     value = ",".join(params)
     return label(name, value, inheritable=inheritable, accumulate=accumulate)
 
 
-def relation_def(
+def relation_def[MixinT: BaseDeclarativeMixin](
     name: str,
     promoted: bool = True,
     multi: bool = False,
@@ -202,7 +247,7 @@ def relation_def(
     inheritable: bool = False,
     accumulate: bool = False,
     alias: str | None = None,
-):
+) -> Callable[[type[MixinT]], type[MixinT]]:
     """
     Adds a {obj}`Relation` definition (promoted relation) to a
     {obj}`BaseDeclarativeNote` or {obj}`BaseDeclarativeMixin` subclass.
@@ -247,9 +292,9 @@ def relation_def(
     return label(name, value, inheritable=inheritable, accumulate=accumulate)
 
 
-def children(
+def children[MixinT: BaseDeclarativeMixin](
     *children: type[BaseDeclarativeNote] | tuple[type[BaseDeclarativeNote], str]
-):
+) -> Callable[[type[MixinT]], type[MixinT]]:
     """
     Add {obj}`BaseDeclarativeNote` subclasses as children, implicitly creating a
     {obj}`Branch`. May use a tuple of `(child_cls, prefix)` to additionally set branch
@@ -298,9 +343,9 @@ def children(
     return _patch_init_decl(init)
 
 
-def child(
+def child[MixinT: BaseDeclarativeMixin](
     child: type[BaseDeclarativeNote], prefix: str = "", expanded: bool | None = None
-):
+) -> Callable[[type[MixinT]], type[MixinT]]:
     """
     Instantiate provided class and add as child, creating a {obj}`Branch` and setting
     provided kwargs.
@@ -342,15 +387,15 @@ def _encode_alias(alias: str) -> str:
     return alias.replace("%", "%25").replace(",", "%2C")
 
 
-def _patch_init_decl(
+def _patch_init_decl[MixinT: BaseDeclarativeMixin](
     init: Callable[[BaseDeclarativeNote, list[BaseAttribute], list[Branch]], None],
     doc: str | None = None,
-):
+) -> Callable[[type[MixinT]], type[MixinT]]:
     """
     Insert provided init function in class's declarative init sequence.
     """
 
-    def init_decl_new[MixinT: BaseDeclarativeMixin](cls: type[MixinT]) -> type[MixinT]:
+    def init_decl_new(cls: type[MixinT]) -> type[MixinT]:
         assert issubclass(cls, BaseDeclarativeMixin)
         init_decl_old = cls._init_decl
 
