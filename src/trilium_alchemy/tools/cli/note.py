@@ -4,6 +4,7 @@ Operations on one or more notes, not necessarily within the same subtree.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -13,10 +14,8 @@ from ...core import Note, Session
 from ..utils import commit_changes
 from ._utils import (
     MainTyper,
-    console,
     get_notes,
     get_root_context,
-    logger,
     lookup_param_hint,
 )
 
@@ -27,6 +26,8 @@ app = MainTyper(
     "note",
     help="Operations on one or more notes, not necessarily in the same subtree",
 )
+
+_logger = logging.getLogger(__name__)
 
 
 @app.callback()
@@ -104,7 +105,7 @@ def sync_template(
         if not (
             "template" in template.labels or "workspaceTemplate" in template.labels
         ):
-            logger.error(
+            _logger.error(
                 f"Template note does not have '#template' or '#workspaceTemplate' label: {template.repr(brief=True, rich=True)}",
                 extra={"markup": True},
             )
@@ -129,7 +130,12 @@ def sync_template(
     # dispatch operation now that inputs have been validated
     _sync_template(note_context.session, notes=notes, template=template)
 
-    commit_changes(note_context.session, console, dry_run=dry_run, yes=yes)
+    commit_changes(
+        note_context.session,
+        note_context.root_context.console,
+        dry_run=dry_run,
+        yes=yes,
+    )
 
 
 @dataclass(kw_only=True)
@@ -175,7 +181,7 @@ def _sync_template(
                 if template
                 else "any ~template"
             )
-            logger.warning(
+            _logger.warning(
                 f"No notes found with {template_desc}", extra={"markup": True}
             )
     else:
@@ -190,7 +196,7 @@ def _sync_template(
         if template:
             # ensure this note has a ~template relation to this template
             if not template in note.relations.get_targets("template"):
-                logger.warning(
+                _logger.warning(
                     f"Note {note.repr(brief=True, rich=True)} does not have ~template={template.repr(brief=True, rich=True)}",
                     extra={"markup": True},
                 )
@@ -201,7 +207,7 @@ def _sync_template(
             # select first ~template relation
             target = note.relations.get_target("template")
             if not target:
-                logger.warning(
+                _logger.warning(
                     f"Note {note.repr(brief=True, rich=True)} does not have a ~template",
                     extra={"markup": True},
                 )

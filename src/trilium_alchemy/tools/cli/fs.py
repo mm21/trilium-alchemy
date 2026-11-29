@@ -9,6 +9,7 @@ Possible dump option: --build-hierarchy [dest: Path]
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -19,10 +20,8 @@ from ..fs.tree import dump_tree, load_tree, scan_content
 from ..utils import commit_changes
 from ._utils import (
     MainTyper,
-    console,
     get_notes,
     get_root_context,
-    logger,
     lookup_param_hint,
 )
 
@@ -34,6 +33,8 @@ app = MainTyper(
     "fs",
     help="Filesystem operations using TriliumAlchemy's note format",
 )
+
+_logger = logging.getLogger(__name__)
 
 
 @app.command()
@@ -102,9 +103,9 @@ def dump(
     extra = f"{stats.update_count} written, {stats.prune_count} pruned"
 
     if dry_run:
-        logger.info(f"Would dump {stats.note_count} notes to '{dest}' ({extra})")
+        _logger.info(f"Would dump {stats.note_count} notes to '{dest}' ({extra})")
     else:
-        logger.info(f"Dumped {stats.note_count} notes to '{dest}' ({extra})")
+        _logger.info(f"Dumped {stats.note_count} notes to '{dest}' ({extra})")
 
 
 @app.command()
@@ -158,13 +159,13 @@ def load(
         parent_note = None
 
     try:
-        _ = load_tree(src, session, logger=logger, parent_note=parent_note)
+        _ = load_tree(src, session, logger=_logger, parent_note=parent_note)
     except ValidationError as e:
         errors = "\n".join(e.errors)
-        logger.error(f"Found errors upon loading notes:\n{errors}")
+        _logger.error(f"Found errors upon loading notes:\n{errors}")
         raise Exit(code=1)
 
-    commit_changes(session, console, dry_run=dry_run, yes=yes)
+    commit_changes(session, root_context.console, dry_run=dry_run, yes=yes)
 
 
 @app.command()
@@ -183,4 +184,4 @@ def scan(
     """
     Scan dump folder for content file changes and update metadata if out of date.
     """
-    scan_content(dump_dir, logger=logger, dry_run=dry_run)
+    scan_content(dump_dir, logger=_logger, dry_run=dry_run)

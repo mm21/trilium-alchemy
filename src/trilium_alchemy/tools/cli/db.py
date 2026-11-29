@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import datetime
+import logging
 import os
 import shutil
 from dataclasses import dataclass
@@ -17,7 +18,6 @@ from ._utils import (
     format_file_datetime,
     format_seconds,
     get_root_context,
-    logger,
     lookup_param_hint,
 )
 
@@ -33,6 +33,8 @@ app = MainTyper(
     "db",
     help="Database maintenance operations",
 )
+
+_logger = logging.getLogger(__name__)
 
 
 @app.callback()
@@ -177,14 +179,14 @@ def backup(
         verify_str = ""
         backup_str = backup_filename
 
-    logger.info(f"Wrote backup: '{backup_str}'{verify_str}")
+    _logger.info(f"Wrote backup: '{backup_str}'{verify_str}")
 
     if dest_file:
         assert backup_path
 
         # copy backup to destination
         shutil.copyfile(backup_path, dest_file)
-        logger.info(f"Copied backup: '{backup_path}' -> '{dest_file}'")
+        _logger.info(f"Copied backup: '{backup_path}' -> '{dest_file}'")
 
 
 @app.command()
@@ -220,18 +222,18 @@ def restore(
     copy_str = f"'{src}' -> '{dest}'"
 
     if dry_run:
-        logger.info(f"Would restore backup: {copy_str}")
+        _logger.info(f"Would restore backup: {copy_str}")
         return
 
     if not yes:
-        logger.info(f"Will restore backup: {copy_str}")
+        _logger.info(f"Will restore backup: {copy_str}")
         if not typer.confirm("Proceed with copy?"):
             return
 
     # copy backup to database in trilium data dir
     shutil.copyfile(src, dest)
 
-    logger.info(f"Restored backup: {copy_str}")
+    _logger.info(f"Restored backup: {copy_str}")
 
 
 @dataclass(kw_only=True)

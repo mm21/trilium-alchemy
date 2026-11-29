@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
@@ -12,10 +13,8 @@ from ..utils import commit_changes, recurse_notes
 from ._utils import (
     CliError,
     MainTyper,
-    console,
     get_notes,
     get_root_context,
-    logger,
     lookup_param_hint,
 )
 
@@ -27,6 +26,8 @@ app = MainTyper(
     "tree",
     help="Operations on tree or subtree",
 )
+
+_logger = logging.getLogger(__name__)
 
 
 @app.callback()
@@ -109,7 +110,7 @@ def export(
         overwrite=overwrite,
     )
 
-    logger.info(
+    _logger.info(
         f"Exported note '{tree_context.target_note.title}' (note_id='{tree_context.target_note.note_id}') -> '{dest}'"
     )
 
@@ -192,7 +193,12 @@ def push(
     _ = tree_context.target_note.transmute(note_cls)
 
     # print summary and commit changes
-    commit_changes(tree_context.session, console, dry_run=dry_run, yes=yes)
+    commit_changes(
+        tree_context.session,
+        tree_context.root_context.console,
+        dry_run=dry_run,
+        yes=yes,
+    )
 
 
 @app.command()
@@ -219,7 +225,12 @@ def cleanup_positions(
     for note in notes:
         note._cleanup_positions()
 
-    commit_changes(tree_context.session, console, dry_run=dry_run, yes=yes)
+    commit_changes(
+        tree_context.session,
+        tree_context.root_context.console,
+        dry_run=dry_run,
+        yes=yes,
+    )
 
 
 @dataclass(kw_only=True)

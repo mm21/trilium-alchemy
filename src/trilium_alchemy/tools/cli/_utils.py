@@ -19,23 +19,6 @@ if TYPE_CHECKING:
     from .main import RootContext
 
 
-console = Console()
-
-rich_handler = RichHandler(
-    console=console,
-    rich_tracebacks=True,
-    show_level=True,
-    show_time=True,
-    show_path=False,
-)
-rich_handler.setFormatter(logging.Formatter("%(message)s"))
-
-logger = logging.getLogger("trilium-alchemy")
-logger.setLevel(logging.INFO)
-logger.addHandler(rich_handler)
-logger.propagate = False
-
-
 class MainTyper(Typer):
     """
     Typer app with preconfigured settings.
@@ -62,6 +45,31 @@ class CliError(BadParameter):
 
     def format_message(self) -> str:
         return self.message
+
+
+def setup_logging(console: Console):
+    """
+    Configure CLI logging to be rendered on the given console. All loggers in the CLI
+    package propagate to the package logger, which owns the handler.
+    """
+    rich_handler = RichHandler(
+        console=console,
+        rich_tracebacks=True,
+        show_level=True,
+        show_time=True,
+        show_path=False,
+    )
+    rich_handler.setFormatter(logging.Formatter("%(message)s"))
+
+    cli_logger = logging.getLogger(__package__)
+    cli_logger.setLevel(logging.INFO)
+    cli_logger.propagate = False
+
+    # replace any handler from a previous invocation, e.g. in tests
+    for handler in list(cli_logger.handlers):
+        if isinstance(handler, RichHandler):
+            cli_logger.removeHandler(handler)
+    cli_logger.addHandler(rich_handler)
 
 
 def get_root_context(ctx: Context) -> RootContext:

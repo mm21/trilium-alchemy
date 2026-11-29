@@ -42,12 +42,12 @@ class LogHandler(logging.Handler):
         self.test_logs = []
 
     def emit(self, record: logging.LogRecord):
-        self.test_logs.append(record.message)
+        self.test_logs.append(record.getMessage())
 
 
 # create and register handler
 log_handler = LogHandler()
-logging.getLogger("trilium-alchemy").addHandler(log_handler)
+logging.getLogger("trilium_alchemy.tools.cli").addHandler(log_handler)
 
 runner = CliRunner()
 

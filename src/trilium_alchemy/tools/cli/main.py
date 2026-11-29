@@ -16,11 +16,13 @@ Planned commands:
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
 from dotenv import find_dotenv, load_dotenv
 from pydantic import ValidationError
+from rich.console import Console
 from typer import BadParameter, Context, Exit, Option
 
 from ...core import Session
@@ -29,8 +31,8 @@ from . import db, fs, note, tree
 from ._utils import (
     MainTyper,
     get_root_context,
-    logger,
     lookup_param_hint,
+    setup_logging,
 )
 
 load_dotenv(find_dotenv(usecwd=True))
@@ -39,6 +41,8 @@ app = MainTyper(
     "trilium-alchemy",
     help="TriliumAlchemy CLI Toolkit",
 )
+
+_logger = logging.getLogger(__name__)
 
 
 @app.callback()
@@ -72,9 +76,15 @@ def main(
         dir_okay=False,
     ),
 ):
+    console = Console()
+    setup_logging(console)
+
     if instance_name:
         root_context = RootContext.from_config(
-            ctx=ctx, instance_name=instance_name, config_file=config_file
+            ctx=ctx,
+            console=console,
+            instance_name=instance_name,
+            config_file=config_file,
         )
     else:
         if not host:
@@ -95,6 +105,7 @@ def main(
 
         root_context = RootContext(
             ctx=ctx,
+            console=console,
             instance=instance,
             from_file=False,
         )
@@ -115,7 +126,7 @@ def check(ctx: Context):
     """
     root_context = get_root_context(ctx)
     session = root_context.create_session()
-    logger.info(
+    _logger.info(
         f"Connected to Trilium host '{session.host}', version {session.trilium_version}"
     )
 
@@ -127,6 +138,7 @@ def run():
 @dataclass(kw_only=True)
 class RootContext:
     ctx: Context
+    console: Console
     instance: InstanceConfig
     from_file: bool
 
@@ -135,6 +147,7 @@ class RootContext:
         cls,
         *,
         ctx: Context,
+        console: Console,
         instance_name: str,
         config_file: Path,
     ) -> RootContext:
@@ -165,11 +178,11 @@ class RootContext:
                 param_hint=lookup_param_hint(ctx, "instance_name"),
             )
 
-        return RootContext(ctx=ctx, instance=instance, from_file=True)
+        return RootContext(ctx=ctx, console=console, instance=instance, from_file=True)
 
     def create_session(self) -> Session:
         try:
-            return self.instance.create_session(logger=logger)
+            return self.instance.create_session(logger=_logger)
         except Exception:
             # would have already logged error
             raise Exit(code=1)
