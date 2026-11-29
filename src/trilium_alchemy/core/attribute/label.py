@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from ..session import Session
 from .attribute import BaseAttribute
 
@@ -57,10 +59,6 @@ class Label(BaseAttribute):
     def value(self, val: str):
         self._model.set_field("value", val)
 
-    @property
-    def _str_short(self) -> str:
-        return f"Label('{self.name}', attribute_id='{self.attribute_id}')"
-
-    @property
-    def _str_safe(self):
-        return f"Label(attribute_id={self._entity_id}, id={id(self)})"
+    def _repr_fields(self, *, safe: bool, brief: bool) -> dict[str, Any]:
+        _ = safe, brief
+        return {"name": self.name, "attribute_id": self._entity_id}

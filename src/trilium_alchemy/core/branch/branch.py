@@ -269,20 +269,12 @@ class Branch(OrderedEntity[BranchModel, EtapiBranchModel]):
     def _model_cls(self) -> type[BranchModel]:
         return BranchModel
 
-    @property
-    def _str_short(self):
-        return "Branch(parent={}, child={}, prefix='{}')".format(
-            self._parent, self._child, self.prefix
-        )
-
-    @property
-    def _str_safe(self):
-        parent = self._parent_obj._str_safe if self._parent_obj else None
-        child = self._child_obj._str_safe if self._child_obj else None
-        prefix = self.prefix if self._model.setup_done else "?"
-        return "Branch(parent={}, child={}, branch_id={}, prefix='{}', id={})".format(
-            parent, child, self._entity_id, prefix, id(self)
-        )
+    def _repr_fields(self, *, safe: bool, brief: bool) -> dict[str, Any]:
+        _ = brief
+        fields: dict[str, Any] = {"parent": self._parent_obj, "child": self._child_obj}
+        if self._repr_setup_ok(safe):
+            fields["prefix"] = self.prefix
+        return fields
 
     @property
     def _dependencies(self) -> set[BaseEntity]:
@@ -418,4 +410,4 @@ class Branch(OrderedEntity[BranchModel, EtapiBranchModel]):
                 assert not (
                     branch._parent_obj is self._parent_obj
                     and branch._child_obj is self._child_obj
-                ), f"Multiple branches mapping parent {self._parent_obj._str_safe} to child {self._child_obj._str_safe}: {self._str_safe}, {branch._str_safe}"
+                ), f"Multiple branches mapping parent {self._parent_obj.repr(safe=True, brief=True)} to child {self._child_obj.repr(safe=True, brief=True)}: {self!r}, {branch!r}"

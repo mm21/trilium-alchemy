@@ -17,14 +17,15 @@ classifiers = [
   "Typing :: Typed"  # pyprojkit-managed
 ]
 dependencies = [
-  "alchemizer>=0.2.1,<0.3.0",
+  "alchemizer[rich]>=0.2.1,<0.3.0",
   "pydantic>=2,<3",
   "python-dotenv>=1.0.1,<2",
   "pyyaml>=6.0.2,<7",
   "requests>=2.31.0,<3",
+  "rich>=15.0.0,<16",
   "trilium-client>=0.2.0,<0.3.0",
   "typecraft>=0.4.2",
-  "typer>=0.26.7"
+  "typer>=0.29.3"
 ]
 description = "Python SDK and CLI toolkit for Trilium Notes"
 license = "AGPL-3.0-only"

@@ -63,7 +63,9 @@ def dump_note(
     # write metadata if it doesn't exist or differs from existing metadata
     if meta != current_meta:
         if dry_run:
-            logger.info(f"Would write metadata for {note._str_short}: '{meta_path}'")
+            logger.info(
+                f"Would write metadata for {note.repr(brief=True)}: '{meta_path}'"
+            )
         else:
             meta.dump_yaml(meta_path)
         updated = True
@@ -79,7 +81,9 @@ def dump_note(
     )
     if not content_file.exists() or current_blob_id != note.blob_id:
         if dry_run:
-            logger.info(f"Would write content for {note._str_short}: '{meta_path}'")
+            logger.info(
+                f"Would write content for {note.repr(brief=True)}: '{meta_path}'"
+            )
         else:
             if note.is_string:
                 content_file.write_text(note.content_str)
@@ -92,7 +96,7 @@ def dump_note(
     for path in [p for p in extra_paths if p.name != content_file.name]:
         if dry_run:
             logger.info(
-                f"Would delete obsolete content file for {note._str_short}: '{path}'"
+                f"Would delete obsolete content file for {note.repr(brief=True)}: '{path}'"
             )
         else:
             path.unlink()

@@ -24,18 +24,12 @@ def commit_changes(
 ):
     """
     Print a summary of changes and handle flags.
-
-    ```{todo}
-    Add `BaseEntity._rich_str`: returns `rich.text.Text` object with
-    individual components styled, e.g. note titles. Avoids need to escape single-quotes
-    in titles and model values.
-    ```
     """
     if not session._cache.dirty_set:
         session._logger.info("No changes to commit")
         return
 
-    dirty_summary = session.get_dirty_summary()
+    dirty_summary = session.get_dirty_summary(rich=True)
     overall_summary = session._get_summary()
 
     session._logger.info("Pending changes:")

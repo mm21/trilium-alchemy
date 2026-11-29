@@ -5,7 +5,6 @@ from typing import Self
 
 from alchemizer import BaseEntity as _BaseEntity
 from pydantic import BaseModel
-from rich.markup import escape
 
 from ..session import Session
 from .model import BaseEntityModel
@@ -45,19 +44,30 @@ class BaseEntity[ModelT: BaseEntityModel, EtapiModelT: BaseModel](
         """
         return super().session
 
-    @property
-    def str_short(self) -> str:
+    def repr(
+        self, *, safe: bool = False, brief: bool = False, rich: bool = False
+    ) -> str:
         """
-        Get a short description of this entity.
-        """
-        return super().str_short
+        Get a description of this entity for debugging.
 
-    @property
-    def str_summary(self) -> str:
+        :param safe: Don't fetch from Trilium if not already done; if not, fields \
+        requiring it are omitted and the object's `id()` is included as `obj_id`
+        :param brief: Only include main fields
+        :param rich: Include [Rich](https://github.com/Textualize/rich) console markup \
+        for colorized output, escaping text which would otherwise be interpreted as \
+        markup or emoji codes
         """
-        Get a summary of this entity, including its current state and model values.
+        return super().repr(safe=safe, brief=brief, rich=rich)
+
+    def summary(self, *, rich: bool = False) -> str:
         """
-        return super().str_summary
+        Get a multi-line summary of this entity, including its current state and model
+        values.
+
+        :param rich: Include [Rich](https://github.com/Textualize/rich) console markup \
+        for colorized output
+        """
+        return super().summary(rich=rich)
 
     def flush(self):
         """
@@ -89,26 +99,9 @@ class BaseEntity[ModelT: BaseEntityModel, EtapiModelT: BaseModel](
     def _get_session_cls(cls) -> type[Session]:
         return Session
 
-    @property
-    def _str_state(self) -> str:
-        color = {
-            State.CLEAN: "cyan",
-            State.CREATE: "bright_green",
-            State.UPDATE: "bright_yellow",
-            State.DELETE: "red",
-        }[self._state]
-
-        start = escape("[")
-        end = escape("]")
-        return f"{start}[{color}]{self._state.name}[/{color}]{end}"
-
-    @property
-    @abstractmethod
-    def _str_safe(self) -> str:
-        """
-        Return string for debugging and don't invoke model setup.
-        """
-        ...
+    def _repr_state(self, *, rich: bool = False) -> str:
+        # brackets aren't interpreted as markup since not followed by a tag name
+        return f"[{super()._repr_state(rich=rich)}]"
 
     @classmethod
     @abstractmethod

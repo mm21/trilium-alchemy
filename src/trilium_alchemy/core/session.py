@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from .attribute.attribute import BaseAttribute
     from .branch.branch import Branch
     from .entity.entity import BaseEntity
+    from .note.attachments import Attachment
     from .note.note import Note
 
 __all__ = ["Session"]
@@ -490,13 +491,17 @@ class Session(BaseSession["BaseEntity"]):
         """
         return super().dirty_map
 
-    def get_dirty_summary(self) -> str:
+    def get_dirty_summary(self, *, rich: bool = False) -> str:
         """
         Get a summary of entities with pending changes, grouped by note and sorted by
         title.
+
+        :param rich: Include [Rich](https://github.com/Textualize/rich) console markup \
+        for colorized output
         """
         from .attribute.attribute import BaseAttribute
         from .branch.branch import Branch
+        from .note.attachments import Attachment
         from .note.note import Note
 
         # mapping of note's id() to its state
@@ -520,35 +525,38 @@ class Session(BaseSession["BaseEntity"]):
             return note_state
 
         # traverse all dirty entities
+        # - use private note getters since public ones raise if not assigned
         for entity in self.dirty_set:
             if isinstance(entity, Note):
                 add_note(entity)
             elif isinstance(entity, BaseAttribute):
-                note = entity.note
-                if not note:
-                    self._logger.warning(f"Attribute has no note: {entity.str_summary}")
+                if not (note := entity._note):
+                    self._logger.warning(f"Attribute has no note: {entity.summary()}")
                     continue
 
-                note_state = get_note_state(entity.note)
-                note_state.attributes.append(entity)
+                get_note_state(note).attributes.append(entity)
+            elif isinstance(entity, Attachment):
+                if not (note := entity._note):
+                    self._logger.warning(f"Attachment has no note: {entity.summary()}")
+                    continue
+
+                get_note_state(note).attachments.append(entity)
             else:
                 assert isinstance(entity, Branch)
 
-                parent = entity.parent
-                if not parent:
+                if not (parent := entity._parent):
                     self._logger.warning(
-                        f"Branch has no parent note: {entity.str_summary}"
+                        f"Branch has no parent note: {entity.summary()}"
                     )
                     continue
 
-                note_state = get_note_state(parent)
-                note_state.child_branches.append(entity)
+                get_note_state(parent).child_branches.append(entity)
 
         note_summaries: list[str] = []
 
         # generate summaries of notes
         for note_state in sorted(note_states.values(), key=lambda n: n.note.title):
-            note_summaries.append(note_state.summary)
+            note_summaries.append(note_state.summary(rich=rich))
 
         return "\n".join(note_summaries)
 
@@ -635,19 +643,21 @@ class NoteState:
     note: Note
     attributes: list[BaseAttribute] = field(default_factory=list)
     child_branches: list[Branch] = field(default_factory=list)
+    attachments: list[Attachment] = field(default_factory=list)
 
-    @property
-    def summary(self) -> str:
+    def summary(self, *, rich: bool = False) -> str:
         """
         Get summary of this note's changes.
         """
-        lines: list[str] = [self.note.str_summary]
+        lines: list[str] = [self.note.summary(rich=rich)]
         indent = " " * 4
 
         for attribute in sorted(self.attributes, key=lambda a: a.position):
-            lines.append(_indent_str(attribute.str_summary, indent))
+            lines.append(_indent_str(attribute.summary(rich=rich), indent))
         for branch in sorted(self.child_branches, key=lambda b: b.position):
-            lines.append(_indent_str(branch.str_summary, indent))
+            lines.append(_indent_str(branch.summary(rich=rich), indent))
+        for attachment in sorted(self.attachments, key=lambda a: a.position):
+            lines.append(_indent_str(attachment.summary(rich=rich), indent))
 
         return "\n".join(lines)
 

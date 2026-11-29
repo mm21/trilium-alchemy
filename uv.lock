@@ -18,13 +18,23 @@ wheels = [
 
 [[package]]
 name = "alchemizer"
-version = "0.2.1"
+version = "0.3.0"
 source = { editable = "../alchemizer" }
 
+[package.optional-dependencies]
+rich = [
+    { name = "rich" },
+]
+
 [package.metadata]
+requires-dist = [{ name = "rich", marker = "extra == 'rich'", specifier = ">=15.0.0,<16" }]
+provides-extras = ["rich"]
 
 [package.metadata.requires-dev]
-dev = [{ name = "pyprojkit", extras = ["all"], specifier = ">=0.9.0,<0.10.0" }]
+dev = [
+    { name = "pyprojkit", extras = ["all"], specifier = ">=0.9.0,<0.10.0" },
+    { name = "rich", specifier = ">=15.0.0,<16" },
+]
 
 [[package]]
 name = "annotated-doc"
@@ -1540,11 +1550,12 @@ name = "trilium-alchemy"
 version = "0.10.3"
 source = { editable = "." }
 dependencies = [
-    { name = "alchemizer" },
+    { name = "alchemizer", extra = ["rich"] },
     { name = "pydantic" },
     { name = "python-dotenv" },
     { name = "pyyaml" },
     { name = "requests" },
+    { name = "rich" },
     { name = "trilium-client" },
     { name = "typecraft" },
     { name = "typer" },
@@ -1572,14 +1583,15 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "alchemizer", editable = "../alchemizer" },
+    { name = "alchemizer", extras = ["rich"], editable = "../alchemizer" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "python-dotenv", specifier = ">=1.0.1,<2" },
     { name = "pyyaml", specifier = ">=6.0.2,<7" },
     { name = "requests", specifier = ">=2.31.0,<3" },
+    { name = "rich", specifier = ">=15.0.0,<16" },
     { name = "trilium-client", specifier = ">=0.2.0,<0.3.0" },
     { name = "typecraft", specifier = ">=0.4.2" },
-    { name = "typer", specifier = ">=0.26.7" },
+    { name = "typer", specifier = ">=0.29.3" },
 ]
 
 [package.metadata.requires-dev]
@@ -1628,17 +1640,18 @@ wheels = [
 
 [[package]]
 name = "typer"
-version = "0.26.7"
+version = "0.29.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "annotated-doc" },
     { name = "colorama", marker = "sys_platform == 'win32'" },
+    { name = "pydantic" },
     { name = "rich" },
     { name = "shellingham" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/5e/ed/ef06584ccdd5c410df0837951ecd7e15d9a6144ea1bd4c73cecab1a89891/typer-0.26.7.tar.gz", hash = "sha256:e314a34c617e419c091b2830dda3ea1f257134ff593061a8f5b9717ab8dddb3a", size = 201709, upload-time = "2026-06-03T07:18:06.843Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f4/8f/4583099c74623e04610d9df01ff58a9217935e88fdbd4b14167ebe99c134/typer-0.29.3.tar.gz", hash = "sha256:8189a53bb9684dc551e0b61e71904b323214884f2eb14bfe71aa859ae980d10a", size = 205982, upload-time = "2026-11-26T08:20:50.693Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/24/25/2201973529af2c954de0bb725323c3aaed6d7f0ceee8f550dec9185df013/typer-0.26.7-py3-none-any.whl", hash = "sha256:5c87cfbc5d34491c5346ebf49c23e18d56ccb863268d3a8d592b26087c2f5e58", size = 122456, upload-time = "2026-06-03T07:18:05.732Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/43/a3e7ce867dc4fa852f4223ada99d29bc9ba5faf32496b63ec587cd10a0d7/typer-0.29.3-py3-none-any.whl", hash = "sha256:1fd37275046faecc86caa2e0e313978c10db71533fc0fe1a48f4e03a60efc23c", size = 121082, upload-time = "2026-11-26T08:20:49.527Z" },
 ]
 
 [[package]]

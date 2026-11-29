@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from rich.console import Console
 from rich.logging import RichHandler
 from typer import BadParameter, Context, Typer
+from typer.core import TyperArgument, TyperOption
 
 from ...core import Note, Session
 
@@ -125,7 +126,8 @@ def lookup_param_hint(ctx: Context, name: str) -> str:
     """
     param = next((p for p in ctx.command.params if p.name == name), None)
     assert param, f"Could not find param with name: {name}"
-    return param.get_error_hint(ctx)
+    assert isinstance(param, (TyperArgument, TyperOption))
+    return param.get_error_hint()
 
 
 def format_datetime(dt: datetime.datetime) -> str:

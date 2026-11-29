@@ -463,15 +463,13 @@ class Attachment(OrderedEntity[AttachmentModel, EtapiAttachmentModel]):
     def _model_cls(self) -> type[AttachmentModel]:
         return AttachmentModel
 
-    @property
-    def _str_short(self) -> str:
-        attachment_id = f"'{self.attachment_id}'" if self.attachment_id else None
-        title = self._model.get_field("title", str) if self._model.setup_done else "?"
-        return f"Attachment(title='{title}', attachment_id={attachment_id})"
-
-    @property
-    def _str_safe(self) -> str:
-        return f"Attachment(attachment_id={self._entity_id}, id={id(self)})"
+    def _repr_fields(self, *, safe: bool, brief: bool) -> dict[str, Any]:
+        _ = brief
+        fields: dict[str, Any] = {}
+        if self._repr_setup_ok(safe):
+            fields["title"] = self.title
+        fields["attachment_id"] = self._entity_id
+        return fields
 
     @property
     def _dependencies(self) -> set[BaseEntity]:

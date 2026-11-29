@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from alchemizer import WriteThroughDescriptor, assert_valid
 from trilium_client.models.attribute import Attribute as EtapiAttributeModel
@@ -78,13 +78,13 @@ class Relation(BaseAttribute):
         """
         return self._target
 
-    @property
-    def _str_short(self):
-        return f"Relation('{self.name}', {self.target_raw}, attribute_id='{self.attribute_id}')"
-
-    @property
-    def _str_safe(self):
-        return f"Relation(attribute_id={self._entity_id}, id={id(self)})"
+    def _repr_fields(self, *, safe: bool, brief: bool) -> dict[str, Any]:
+        _ = safe, brief
+        return {
+            "name": self.name,
+            "target": self._target_obj,
+            "attribute_id": self._entity_id,
+        }
 
     def _setup(self, model: EtapiAttributeModel):
         super()._setup(model)

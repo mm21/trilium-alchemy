@@ -105,7 +105,8 @@ def sync_template(
             "template" in template.labels or "workspaceTemplate" in template.labels
         ):
             logger.error(
-                f"Template note does not have '#template' or '#workspaceTemplate' label: {template._str_short}"
+                f"Template note does not have '#template' or '#workspaceTemplate' label: {template.repr(brief=True, rich=True)}",
+                extra={"markup": True},
             )
             raise Exit(1)
 
@@ -170,9 +171,13 @@ def _sync_template(
         # ensure some notes were found
         if not len(notes_norm):
             template_desc = (
-                f"~template={template._str_short}" if template else "any ~template"
+                f"~template={template.repr(brief=True, rich=True)}"
+                if template
+                else "any ~template"
             )
-            logger.warning(f"No notes found with {template_desc}")
+            logger.warning(
+                f"No notes found with {template_desc}", extra={"markup": True}
+            )
     else:
         notes_norm = notes
         assert len(notes_norm)
@@ -186,7 +191,8 @@ def _sync_template(
             # ensure this note has a ~template relation to this template
             if not template in note.relations.get_targets("template"):
                 logger.warning(
-                    f"Note {note._str_short} does not have ~template={template._str_short}"
+                    f"Note {note.repr(brief=True, rich=True)} does not have ~template={template.repr(brief=True, rich=True)}",
+                    extra={"markup": True},
                 )
                 continue
 
@@ -195,7 +201,10 @@ def _sync_template(
             # select first ~template relation
             target = note.relations.get_target("template")
             if not target:
-                logger.warning(f"Note {note._str_short} does not have a ~template")
+                logger.warning(
+                    f"Note {note.repr(brief=True, rich=True)} does not have a ~template",
+                    extra={"markup": True},
+                )
                 continue
             selected_template = target
 

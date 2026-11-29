@@ -8,7 +8,7 @@ from abc import ABCMeta
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, AbstractSet, Generator, Literal, Self, Sequence, cast
+from typing import IO, AbstractSet, Any, Generator, Literal, Self, Sequence, cast
 
 import requests
 from alchemizer import assert_valid, normalize_entities
@@ -840,7 +840,7 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         """
         assert (
             self.note_id is not None
-        ), f"Source note {self.str_short} must have a note_id for export"
+        ), f"Source note {self.repr(brief=True)} must have a note_id for export"
         assert export_format in {"html", "markdown"}
 
         dest_file_norm = dest_file if isinstance(dest_file, Path) else Path(dest_file)
@@ -880,7 +880,7 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
 
         assert (
             self.note_id is not None
-        ), f"Destination note {self.str_short} must have a note_id for import"
+        ), f"Destination note {self.repr(brief=True)} must have a note_id for import"
 
         zip_file: bytes
 
@@ -962,50 +962,42 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         return list(self.branches) + list(self.attributes.owned) + attachments
 
     @property
-    def _str_summary_extra_pre(self) -> list[str]:
+    def _model_cls(self) -> type[NoteModel]:
+        return NoteModel
+
+    def _summary_extra_pre(self, *, rich: bool = False) -> list[str]:
         """
         Get note paths for summary print.
         """
-        paths_ret: list[str] = []
+        paths: list[list[Note]] = sorted(
+            (path[:-1] for path in self.paths if len(path) > 1),
+            key=lambda path: [note.title for note in path],
+        )
+        return [
+            " > ".join(self._repr_value(note.title, rich=rich) for note in path)
+            for path in paths
+        ]
 
-        for path in self.paths:
-            if len(path) > 1:
-                paths_ret.append(
-                    " > ".join([f"'{note._escaped_title}'" for note in path[:-1]])
-                )
-
-        return sorted(paths_ret)
-
-    @property
-    def _str_summary_extra_post(self) -> list[str]:
+    def _summary_extra_post(self, *, rich: bool = False) -> list[str]:
         """
         Get content state for summary print.
         """
         blob_ids: list[str] = []
 
         if self._content._is_changed and not self._is_create:
-            blob_ids.append(f"'{self._content._backing.digest}'")
+            blob_ids.append(self._repr_value(self._content._backing.digest, rich=rich))
 
-        blob_ids.append(f"'{self._content.blob_id}'")
+        blob_ids.append(self._repr_value(self._content.blob_id, rich=rich))
 
-        return [f"blob_id={'->'.join(blob_ids)}".join(["{", "}"])]
+        return [f"{{blob_id={'->'.join(blob_ids)}}}"]
 
-    @property
-    def _model_cls(self) -> type[NoteModel]:
-        return NoteModel
-
-    @property
-    def _str_short(self) -> str:
-        note_id = f"'{self.note_id}'" if self.note_id else None
-        return f"Note('{self._escaped_title}', note_id={note_id})"
-
-    @property
-    def _str_safe(self):
-        return f"Note(note_id={self._entity_id}, id={id(self)})"
-
-    @property
-    def _escaped_title(self) -> str:
-        return self.title.replace("'", "\\'")
+    def _repr_fields(self, *, safe: bool, brief: bool) -> dict[str, Any]:
+        _ = brief
+        fields: dict[str, Any] = {}
+        if self._repr_setup_ok(safe):
+            fields["title"] = self.title
+        fields["note_id"] = self._entity_id
+        return fields
 
     def _init(self):
         """

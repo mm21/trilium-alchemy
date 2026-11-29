@@ -108,7 +108,7 @@ def dump_tree(
         # create folder if it doesn't exist
         if not note_dir.exists():
             if dry_run:
-                logger.info(f"Would dump {note._str_short} to '{note_dir}'")
+                logger.info(f"Would dump {note.repr(brief=True)} to '{note_dir}'")
                 updated = True
             else:
                 note_dir.mkdir(parents=True, exist_ok=True)
@@ -172,7 +172,7 @@ def load_tree(
         for note in root_notes:
             if note in invalid_root_notes:
                 errors.append(
-                    f"Cannot add note {note._str_short} as a child of {parent_note._str_short}, would create a cycle"
+                    f"Cannot add note {note.repr(brief=True)} as a child of {parent_note.repr(brief=True)}, would create a cycle"
                 )
 
         if len(errors):
@@ -186,7 +186,7 @@ def load_tree(
         for note in root_notes:
             if not len(note.parents):
                 errors.append(
-                    f"Cannot load note {note._str_short} as it has no parents"
+                    f"Cannot load note {note.repr(brief=True)} as it has no parents"
                 )
 
         if len(errors):
