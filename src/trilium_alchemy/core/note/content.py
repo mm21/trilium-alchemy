@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import logging
 from io import IOBase
 from typing import IO, Any
 
@@ -14,6 +15,8 @@ from .extension import NoteStatefulExtension
 __all__ = [
     "Content",
 ]
+
+_logger = logging.getLogger(__name__)
 
 
 class BlobState:
@@ -200,9 +203,7 @@ class Content(NoteStatefulExtension):
 
         headers = self._note._session._etapi_headers.copy()
 
-        self._note.session._logger.debug(
-            f"Flushing content for {self._note}, is_string={self._is_string}"
-        )
+        _logger.debug(f"Flushing content for {self._note}, is_string={self._is_string}")
 
         if self._is_string:
             assert isinstance(blob, str)

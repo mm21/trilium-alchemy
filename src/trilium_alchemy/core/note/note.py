@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import copy
 import hashlib
+import logging
 import string
 from abc import ABCMeta
 from collections.abc import Iterable
@@ -40,6 +41,8 @@ from .note_model import NoteModel
 __all__ = [
     "Note",
 ]
+
+_logger = logging.getLogger(__name__)
 
 
 STRING_NOTE_TYPES = [
@@ -526,7 +529,7 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
     @note_type.setter
     def note_type(self, val: str):
         if not val in NOTE_TYPES:
-            self.session._logger.warning(f"Unknown note_type: {val}")
+            _logger.warning(f"Unknown note_type: {val}")
         self._model.set_field("type", val)
 
     @property

@@ -4,6 +4,8 @@ Utilities for generic tool-related functionality.
 
 from __future__ import annotations
 
+import logging
+
 import typer
 from rich.console import Console
 
@@ -13,6 +15,8 @@ __all__ = [
     "commit_changes",
     "recurse_notes",
 ]
+
+_logger = logging.getLogger(__name__)
 
 
 def commit_changes(
@@ -26,15 +30,16 @@ def commit_changes(
     Print a summary of changes and handle flags.
     """
     if not session._cache.dirty_set:
-        session._logger.info("No changes to commit")
+        _logger.info("No changes to commit")
         return
 
     dirty_summary = session.get_dirty_summary(rich=True)
     overall_summary = session._get_summary()
 
-    session._logger.info("Pending changes:")
+    _logger.info("Pending changes:")
     console.print(
-        f"{dirty_summary}{'\n' if dirty_summary else ''}Summary: {overall_summary}"
+        f"{dirty_summary}{'\n' if dirty_summary else ''}Summary: {overall_summary}",
+        emoji=False,
     )
 
     if dry_run:
@@ -48,7 +53,7 @@ def commit_changes(
     session.flush()
 
     # print summary
-    session._logger.info("Committed changes")
+    _logger.info("Committed changes")
 
 
 def recurse_notes(notes: list[Note]) -> list[Note]:

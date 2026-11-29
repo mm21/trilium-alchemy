@@ -159,7 +159,7 @@ def load(
         parent_note = None
 
     try:
-        _ = load_tree(src, session, logger=_logger, parent_note=parent_note)
+        _ = load_tree(src, session, parent_note=parent_note)
     except ValidationError as e:
         errors = "\n".join(e.errors)
         _logger.error(f"Found errors upon loading notes:\n{errors}")
@@ -184,4 +184,4 @@ def scan(
     """
     Scan dump folder for content file changes and update metadata if out of date.
     """
-    scan_content(dump_dir, logger=_logger, dry_run=dry_run)
+    scan_content(dump_dir, dry_run=dry_run)

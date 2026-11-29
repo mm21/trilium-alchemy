@@ -10,7 +10,6 @@ import logging
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
-from logging import Logger
 from typing import TYPE_CHECKING, Generator, Iterable, Literal, cast
 
 import requests
@@ -36,6 +35,8 @@ if TYPE_CHECKING:
     from .note.note import Note
 
 __all__ = ["Session"]
+
+_logger = logging.getLogger(__name__)
 
 
 REQUEST_TIMEOUT = 10.0
@@ -107,7 +108,6 @@ class Session(BaseSession["BaseEntity"]):
         *,
         password: str | None = None,
         default: bool = True,
-        logger: Logger | None = None,
     ):
         """
         Either `token` or `password` is required; if both are provided, `token` takes
@@ -118,14 +118,13 @@ class Session(BaseSession["BaseEntity"]):
         :param password: Trilium password, if no token provided
         :param default: Register this as the default session; in this case, `session`
             may be omitted from entity constructors
-        :param logger: Logger to use, or `None` to use default logger
         """
         from .note.note import Note
 
         # set early since used in repr
         self._host = host
 
-        super().__init__(default=default, logger=logger or logging.getLogger())
+        super().__init__(default=default)
 
         if token is None:
             # get token from password
@@ -158,12 +157,12 @@ class Session(BaseSession["BaseEntity"]):
                 if isinstance(e, ApiException)
                 else str(e)
             )
-            self._logger.error(
+            _logger.error(
                 f"Failed to connect to Trilium host='{host}' using token='{self._token}': {err}"
             )
             raise
         else:
-            self._logger.debug(
+            _logger.debug(
                 f"Connected to Trilium host '{host}', version {app_info.app_version}"
             )
             assert isinstance(app_info.app_version, str)
@@ -276,7 +275,7 @@ class Session(BaseSession["BaseEntity"]):
 
         # print debug info, if any
         if response.debug_info:
-            self._logger.debug(f"Got search debug: {response.debug_info}")
+            _logger.debug(f"Got search debug: {response.debug_info}")
 
         return [Note._from_model(model, session=self) for model in response.results]
 
@@ -424,9 +423,7 @@ class Session(BaseSession["BaseEntity"]):
         """
         if self._logout_pending:
             if self.dirty_count:
-                self._logger.warning(
-                    f"Logging out with {self.dirty_count} dirty entities"
-                )
+                _logger.warning(f"Logging out with {self.dirty_count} dirty entities")
 
             self.api.logout()
             self._logout_pending = False
@@ -531,13 +528,13 @@ class Session(BaseSession["BaseEntity"]):
                 add_note(entity)
             elif isinstance(entity, BaseAttribute):
                 if not (note := entity._note):
-                    self._logger.warning(f"Attribute has no note: {entity.summary()}")
+                    _logger.warning(f"Attribute has no note: {entity.summary()}")
                     continue
 
                 get_note_state(note).attributes.append(entity)
             elif isinstance(entity, Attachment):
                 if not (note := entity._note):
-                    self._logger.warning(f"Attachment has no note: {entity.summary()}")
+                    _logger.warning(f"Attachment has no note: {entity.summary()}")
                     continue
 
                 get_note_state(note).attachments.append(entity)
@@ -545,9 +542,7 @@ class Session(BaseSession["BaseEntity"]):
                 assert isinstance(entity, Branch)
 
                 if not (parent := entity._parent):
-                    self._logger.warning(
-                        f"Branch has no parent note: {entity.summary()}"
-                    )
+                    _logger.warning(f"Branch has no parent note: {entity.summary()}")
                     continue
 
                 get_note_state(parent).child_branches.append(entity)

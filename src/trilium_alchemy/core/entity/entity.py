@@ -55,7 +55,7 @@ class BaseEntity[ModelT: BaseEntityModel, EtapiModelT: BaseModel](
         :param brief: Only include main fields
         :param rich: Include [Rich](https://github.com/Textualize/rich) console markup \
         for colorized output, escaping text which would otherwise be interpreted as \
-        markup or emoji codes
+        markup
         """
         return super().repr(safe=safe, brief=brief, rich=rich)
 

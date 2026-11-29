@@ -46,27 +46,25 @@ def test_repr(session: Session, note: Note):
 
 
 def test_repr_rich(session: Session):
-    title = "child:child:[bold]"
+    title = "child:[bold]"
     note = Note(title=title, session=session)
-    label = Label("child:child", session=session)
+    label = Label("child:[bold]", session=session)
     note += label
 
-    # rendered text matches plain text, without emoji/markup interpretation
+    # rendered text matches plain text, without markup interpretation
     for entity in (note, label):
         for brief in (False, True):
             plain = entity.repr(brief=brief)
             rich = entity.repr(brief=brief, rich=True)
             assert rich != plain
-            assert Text.from_markup(rich, emoji=True).plain == plain
+            assert Text.from_markup(rich).plain == plain
 
     summary = note.summary(rich=True)
-    assert Text.from_markup(summary, emoji=True).plain == note.summary()
+    assert Text.from_markup(summary).plain == note.summary()
 
     dirty_summary = session.get_dirty_summary(rich=True)
-    assert Text.from_markup(dirty_summary, emoji=True).plain == (
-        session.get_dirty_summary()
-    )
-    assert title in Text.from_markup(dirty_summary, emoji=True).plain
+    assert Text.from_markup(dirty_summary).plain == (session.get_dirty_summary())
+    assert title in Text.from_markup(dirty_summary).plain
 
 
 def test_dirty_summary_unassigned(

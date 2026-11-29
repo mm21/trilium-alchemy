@@ -47,7 +47,7 @@ class LogHandler(logging.Handler):
 
 # create and register handler
 log_handler = LogHandler()
-logging.getLogger("trilium_alchemy.tools.cli").addHandler(log_handler)
+logging.getLogger("trilium_alchemy").addHandler(log_handler)
 
 runner = CliRunner()
 

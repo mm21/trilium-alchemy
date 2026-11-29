@@ -182,7 +182,7 @@ class RootContext:
 
     def create_session(self) -> Session:
         try:
-            return self.instance.create_session(logger=_logger)
+            return self.instance.create_session()
         except Exception:
             # would have already logged error
             raise Exit(code=1)

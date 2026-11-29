@@ -8,7 +8,6 @@ import hashlib
 import logging
 import shutil
 from dataclasses import dataclass
-from logging import Logger
 from pathlib import Path
 
 from ...core.exceptions import ValidationError
@@ -24,6 +23,8 @@ __all__ = [
     "load_tree",
     "scan_content",
 ]
+
+_logger = logging.getLogger(__name__)
 
 NORM_NOTE_ID_SIZE = 32
 """
@@ -82,7 +83,6 @@ def dump_tree(
     dest_dir: Path,
     notes: list[Note],
     *,
-    logger: Logger | None = None,
     recurse: bool = True,
     prune: bool = True,
     check_content_hash: bool = False,
@@ -93,7 +93,6 @@ def dump_tree(
     """
     assert dest_dir.is_dir()
 
-    logger = logger or logging.getLogger()
     dumped_note_dirs: list[Path] = []
     aggregated_notes = recurse_notes(notes) if recurse else notes
     stats = DumpStats(note_count=len(aggregated_notes))
@@ -108,7 +107,7 @@ def dump_tree(
         # create folder if it doesn't exist
         if not note_dir.exists():
             if dry_run:
-                logger.info(f"Would dump {note.repr(brief=True)} to '{note_dir}'")
+                _logger.info(f"Would dump {note.repr(brief=True)} to '{note_dir}'")
                 updated = True
             else:
                 note_dir.mkdir(parents=True, exist_ok=True)
@@ -118,7 +117,6 @@ def dump_tree(
             updated = dump_note(
                 note_dir,
                 note,
-                logger=logger,
                 check_content_hash=check_content_hash,
                 dry_run=dry_run,
             )
@@ -130,7 +128,7 @@ def dump_tree(
 
     # delete existing paths which weren't dumped (presumed deleted in Trilium)
     if prune:
-        _prune_dirs(dest_dir, dumped_note_dirs, stats, logger=logger, dry_run=dry_run)
+        _prune_dirs(dest_dir, dumped_note_dirs, stats, dry_run=dry_run)
 
     return stats
 
@@ -139,16 +137,14 @@ def load_tree(
     src_dir: Path,
     session: Session,
     *,
-    logger: Logger | None = None,
     parent_note: Note | None = None,
 ) -> list[Note]:
     """
     Load notes from source folder and optionally place top-level notes as children of
     parent note.
     """
-    logger = logger or logging.getLogger()
     notes: list[Note] = []
-    note_dirs = _find_note_dirs(src_dir, logger=logger)
+    note_dirs = _find_note_dirs(src_dir)
 
     if not len(note_dirs):
         raise ValidationError([f"Folder does not contain any notes: '{src_dir}'"])
@@ -195,16 +191,13 @@ def load_tree(
     return notes
 
 
-def scan_content(
-    dump_dir: Path, *, logger: Logger | None = None, dry_run: bool = False
-):
+def scan_content(dump_dir: Path, *, dry_run: bool = False):
     """
     Scan content files and update metadata if out of date.
 
     Use if content files were updated after dumping.
     """
-    logger = logger or logging.getLogger()
-    note_dirs = _find_note_dirs(dump_dir, logger=logger)
+    note_dirs = _find_note_dirs(dump_dir)
 
     for note_dir in note_dirs:
         meta_path = note_dir / META_FILENAME
@@ -221,20 +214,18 @@ def scan_content(
             note = f"Note('{title}', note_id='{meta.note_id}')"
 
             if dry_run:
-                logger.info(
+                _logger.info(
                     f"Would update metadata with new blob_id for {note} at '{note_dir}'"
                 )
             else:
                 meta.blob_id = current_blob_id
                 meta.dump_yaml(meta_path)
-                logger.info(
+                _logger.info(
                     f"Updated metadata with new blob_id for {note} at '{note_dir}'"
                 )
 
 
-def _find_note_dirs(
-    dump_dir: Path, empty_dirs: list[Path] | None = None, *, logger: Logger
-) -> list[Path]:
+def _find_note_dirs(dump_dir: Path, empty_dirs: list[Path] | None = None) -> list[Path]:
     """
     Walk prefix tree folder and return valid note folders, logging warnings for any
     unexpected files/folders.
@@ -249,19 +240,19 @@ def _find_note_dirs(
         """
         # ensure name is of expected length
         if len(dir_path.name) != SUFFIX_SIZE:
-            logger.warning(f"Unexpected folder: '{dir_path}'")
+            _logger.warning(f"Unexpected folder: '{dir_path}'")
             return
 
         filenames = {p.name for p in dir_path.iterdir()}
 
         if META_FILENAME not in filenames:
-            logger.warning(f"Note folder '{dir_path}' does not contain metadata file")
+            _logger.warning(f"Note folder '{dir_path}' does not contain metadata file")
             return
 
         filenames.remove(META_FILENAME)
 
         if len(filenames) != 1 or not (filenames < {"content.txt", "content.bin"}):
-            logger.warning(
+            _logger.warning(
                 f"Note folder '{dir_path}' contains ambiguous or missing content file: {filenames}"
             )
             return
@@ -274,7 +265,7 @@ def _find_note_dirs(
         """
         # ensure name is of expected length
         if len(dir_path.name) != PREFIX_SIZE:
-            logger.warning(f"Unexpected folder: '{dir_path}'")
+            _logger.warning(f"Unexpected folder: '{dir_path}'")
             return False
 
         # check for empty folder
@@ -287,14 +278,14 @@ def _find_note_dirs(
         for path in dir_path.iterdir():
             # ensure not a file
             if path.is_file():
-                logger.warning(f"Unexpected file: '{path}'")
+                _logger.warning(f"Unexpected file: '{path}'")
                 continue
 
             # ensure dir name is a hex string
             try:
                 int(path.name, base=16)
             except ValueError:
-                logger.warning(f"Unexpected folder: '{path}'")
+                _logger.warning(f"Unexpected folder: '{path}'")
                 continue
 
             if depth == TREE_DEPTH:
@@ -335,14 +326,13 @@ def _prune_dirs(
     dumped_note_dirs: list[Path],
     stats: DumpStats,
     *,
-    logger: Logger,
     dry_run: bool = False,
 ):
     """
     Remove existing paths not belonging to dumped notes.
     """
     empty_dirs: list[Path] = []
-    note_dirs = _find_note_dirs(dump_dir, empty_dirs, logger=logger)
+    note_dirs = _find_note_dirs(dump_dir, empty_dirs)
 
     # determine which note paths to prune
     stale_note_dirs = sorted(set(note_dirs) - set(dumped_note_dirs))
@@ -351,7 +341,7 @@ def _prune_dirs(
     prune_dirs = stale_note_dirs + empty_dirs
     for path in prune_dirs:
         if dry_run:
-            logger.info(f"Would prune folder: '{path}'")
+            _logger.info(f"Would prune folder: '{path}'")
         else:
             _prune_dir(dump_dir, path)
         stats.prune_count += 1

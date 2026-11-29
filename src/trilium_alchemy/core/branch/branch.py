@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from graphlib import TopologicalSorter
 from typing import TYPE_CHECKING, Any, Self, Sequence
 
@@ -18,6 +19,8 @@ if TYPE_CHECKING:
 __all__ = [
     "Branch",
 ]
+
+_logger = logging.getLogger(__name__)
 
 
 class BranchDriver(BaseDriver[EtapiBranchModel]):
@@ -79,7 +82,7 @@ class BranchDriver(BaseDriver[EtapiBranchModel]):
             self.session.api.delete_branch_by_id(self.branch.branch_id)
         except ServiceException as e:
             # saw this once but haven't been able to repro
-            self.session._logger.error(f"Failed to delete branch: {e}")
+            _logger.error(f"Failed to delete branch: {e}")
 
 
 class BranchModel(BaseEntityModel):

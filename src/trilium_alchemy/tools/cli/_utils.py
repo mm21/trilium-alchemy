@@ -18,6 +18,11 @@ from ...core import Note, Session
 if TYPE_CHECKING:
     from .main import RootContext
 
+_LOGGER_NAMES = ("trilium_alchemy", "alchemizer")
+"""
+Package loggers rendered by the CLI.
+"""
+
 
 class MainTyper(Typer):
     """
@@ -49,8 +54,8 @@ class CliError(BadParameter):
 
 def setup_logging(console: Console):
     """
-    Configure CLI logging to be rendered on the given console. All loggers in the CLI
-    package propagate to the package logger, which owns the handler.
+    Configure CLI logging to be rendered on the given console. All loggers in this
+    package and in alchemizer propagate to their package loggers, which own the handler.
     """
     rich_handler = RichHandler(
         console=console,
@@ -61,15 +66,15 @@ def setup_logging(console: Console):
     )
     rich_handler.setFormatter(logging.Formatter("%(message)s"))
 
-    cli_logger = logging.getLogger(__package__)
-    cli_logger.setLevel(logging.INFO)
-    cli_logger.propagate = False
+    for name in _LOGGER_NAMES:
+        logger = logging.getLogger(name)
+        logger.setLevel(logging.INFO)
 
-    # replace any handler from a previous invocation, e.g. in tests
-    for handler in list(cli_logger.handlers):
-        if isinstance(handler, RichHandler):
-            cli_logger.removeHandler(handler)
-    cli_logger.addHandler(rich_handler)
+        # replace any handler from a previous invocation, e.g. in tests
+        for handler in list(logger.handlers):
+            if isinstance(handler, RichHandler):
+                logger.removeHandler(handler)
+        logger.addHandler(rich_handler)
 
 
 def get_root_context(ctx: Context) -> RootContext:
