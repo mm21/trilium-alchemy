@@ -18,22 +18,16 @@ wheels = [
 
 [[package]]
 name = "alchemizer"
-version = "0.3.0"
-source = { editable = "../alchemizer" }
+version = "0.4.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/aa/82/e890cfa51de61b7743a46f2116f73d224292497aa1f694c1f03fe77fe49d/alchemizer-0.4.0.tar.gz", hash = "sha256:ba7680654598a9812e11f4795d554cf12547670e5b6bc05ad423892a52573c3f", size = 23019, upload-time = "2026-11-29T19:41:58.448Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/51/6d/0aa3c75c982ce26367a9d3762313efee7850c81e24909dfc1f2c65299a6d/alchemizer-0.4.0-py3-none-any.whl", hash = "sha256:18b1da5c3291c4a84fda1bc48bb6dd9cd50a808b00ad87b6d70b1be4b0aa2d66", size = 26764, upload-time = "2026-11-29T19:41:57.594Z" },
+]
 
 [package.optional-dependencies]
 rich = [
     { name = "rich" },
-]
-
-[package.metadata]
-requires-dist = [{ name = "rich", marker = "extra == 'rich'", specifier = ">=15.0.0,<16" }]
-provides-extras = ["rich"]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "pyprojkit", extras = ["all"], specifier = ">=0.9.0,<0.10.0" },
-    { name = "rich", specifier = ">=15.0.0,<16" },
 ]
 
 [[package]]
@@ -771,9 +765,13 @@ wheels = [
 [[package]]
 name = "mkinit"
 version = "1.3.0"
-source = { git = "https://github.com/mm21/mkinit.git#671f45b68591b9327534ce44a7cdc8a0a1417d07" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ubelt" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/34/3e/160ef650c13c5cbc444143ca6869d7e06bc608eedb693f34dd5cc238ea98/mkinit-1.3.0.tar.gz", hash = "sha256:e6c7cc96ba20ddf80dc646744ef576aa1377541cc9fee0c131bdabff05f9ef0a", size = 70753, upload-time = "2026-10-21T21:14:02.283Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/05/60/54e5cfe33db8706668892a2bb75d072037bde6389fac250d96c16fe831fc/mkinit-1.3.0-py3-none-any.whl", hash = "sha256:c71480d10d5deb07ca917eac2d970c7e64b39ce47ce7271b7952a0ae8eed504b", size = 63995, upload-time = "2026-10-21T21:14:00.769Z" },
 ]
 
 [[package]]
@@ -1564,7 +1562,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "furo" },
-    { name = "mkinit" },
     { name = "myst-parser" },
     { name = "pexpect" },
     { name = "pyprojkit", extra = ["all"] },
@@ -1583,7 +1580,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "alchemizer", extras = ["rich"], editable = "../alchemizer" },
+    { name = "alchemizer", extras = ["rich"], specifier = ">=0.4.0,<0.5.0" },
     { name = "pydantic", specifier = ">=2,<3" },
     { name = "python-dotenv", specifier = ">=1.0.1,<2" },
     { name = "pyyaml", specifier = ">=6.0.2,<7" },
@@ -1597,7 +1594,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "furo", specifier = ">=2023.5.20,<2024" },
-    { name = "mkinit", git = "https://github.com/mm21/mkinit.git" },
     { name = "myst-parser", specifier = ">=2.0.0,<3" },
     { name = "pexpect", specifier = ">=4.9.0,<5" },
     { name = "pyprojkit", extras = ["all"], specifier = ">=0.9.0,<0.10.0" },
