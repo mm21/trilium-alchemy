@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from bisect import bisect_right
 from collections.abc import MutableSequence, MutableSet
 from pprint import pformat
 from typing import (
@@ -21,6 +22,12 @@ from ..entity.entity import BaseEntity, OrderedEntity
 
 if TYPE_CHECKING:
     from .note import Note
+
+
+_POSITION_STEP = 10
+"""
+Interval between newly allocated positions.
+"""
 
 
 class NoteExtension(Extension):
@@ -228,7 +235,7 @@ class BaseEntityList[EntityT: OrderedEntity](
         _ = validate(value, self._child_cls)
         self._norm_entity_list.insert(index, value)
         self._bind_entity(value)
-        self._set_positions(index)
+        self._set_positions()
         self._validate()
 
     @property
@@ -281,37 +288,37 @@ class BaseEntityList[EntityT: OrderedEntity](
     def _teardown(self):
         self._entity_list = None
 
-    def _get_position(self, index: int) -> int:
+    def _set_positions(self, cleanup: bool = False):
         """
-        Get position for the provided index.
-        """
-        if index > 0:
-            # if not first, get position from index before it
-            prev_position = self._norm_entity_list[index - 1]._position
-        else:
-            # if first, start from 10
-            prev_position = 0
+        Assign positions such that they're strictly increasing.
 
-        return prev_position + 10
-
-    def _set_positions(self, index: int = 0, cleanup: bool = False):
-        """
-        Assign positions starting with provided index.
+        If cleanup is requested or the note is declarative, all positions are
+        re-allocated at intervals of 10. Otherwise, as many existing entities as
+        possible keep their current position and only the remaining ones are assigned
+        new positions, minimizing changes for e.g. a single insertion.
         """
         entity_list = self._norm_entity_list
-        for i in range(index, len(entity_list)):
-            current_position = entity_list[i]._position
-            prev_position = entity_list[i - 1]._position if i > 0 else None
-            next_position = (
-                entity_list[i + 1]._position if i < len(entity_list) - 1 else None
-            )
 
-            needs_update = (
-                prev_position is not None and current_position <= prev_position
-            ) or (next_position is not None and current_position >= next_position)
+        if cleanup or self._note._force_position_cleanup:
+            for i, entity in enumerate(entity_list):
+                entity._position = (i + 1) * _POSITION_STEP
+            return
 
-            if needs_update or cleanup or self._note._force_position_cleanup:
-                entity_list[i]._position = self._get_position(i)
+        # get indexes of entities which keep their current position
+        anchors: list[int | None] = list(_get_anchors(entity_list))
+
+        # assign positions to runs of entities between anchors
+        prev_anchor: int | None = None
+        for anchor in anchors + [None]:
+            start = 0 if prev_anchor is None else prev_anchor + 1
+            stop = len(entity_list) if anchor is None else anchor
+
+            if stop > start:
+                lower = 0 if prev_anchor is None else entity_list[prev_anchor]._position
+                upper = None if anchor is None else entity_list[anchor]._position
+                _fill_positions(entity_list[start:stop], lower, upper)
+
+            prev_anchor = anchor
 
 
 class BaseEntitySet[EntityT: BaseEntity](
@@ -379,3 +386,76 @@ class BaseEntitySet[EntityT: BaseEntity](
 
     def _teardown(self):
         self._entity_set = None
+
+
+def _get_anchors(entity_list: Sequence[OrderedEntity]) -> list[int]:
+    """
+    Get indexes of entities which can keep their current position.
+
+    This is a longest subsequence of existing entities whose positions are increasing
+    such that each gap between anchors has room for the entities in between. For anchors
+    at indexes i < j this requires pos[j] - pos[i] > j - i - 1, i.e. (pos - index) is
+    non-decreasing. The first anchor additionally requires room for the entities before
+    it: pos[i] > i.
+    """
+    # newly created entities are free to be assigned any position
+    candidates = [i for i, entity in enumerate(entity_list) if not entity._is_create]
+    keys = [entity_list[i]._position - i for i in candidates]
+
+    # longest non-decreasing subsequence via patience sorting: O(n log n)
+    tails: list[int] = []  # smallest tail key for each subsequence length
+    tail_idx: list[int] = []  # index into candidates of each tail
+    prev: list[int | None] = [None] * len(candidates)
+
+    for c, key in enumerate(keys):
+        if key <= 0:
+            # no room before this entity for the preceding ones
+            continue
+
+        k = bisect_right(tails, key)
+        prev[c] = tail_idx[k - 1] if k > 0 else None
+
+        if k == len(tails):
+            tails.append(key)
+            tail_idx.append(c)
+        else:
+            tails[k] = key
+            tail_idx[k] = c
+
+    anchors: list[int] = []
+    c_: int | None = tail_idx[-1] if tail_idx else None
+    while c_ is not None:
+        anchors.append(candidates[c_])
+        c_ = prev[c_]
+
+    anchors.reverse()
+    return anchors
+
+
+def _fill_positions(entities: Sequence[OrderedEntity], lower: int, upper: int | None):
+    """
+    Assign strictly increasing positions to entities, exclusive of the given bounds. If
+    the entities' current positions already fit, they're left as-is.
+    """
+    count = len(entities)
+    positions = [e._position for e in entities]
+
+    if (
+        positions[0] > lower
+        and all(a < b for a, b in zip(positions, positions[1:]))
+        and (upper is None or positions[-1] < upper)
+    ):
+        return
+
+    if upper is None:
+        # open-ended: allocate at regular intervals
+        new_positions = [lower + (i + 1) * _POSITION_STEP for i in range(count)]
+    else:
+        # bounded: spread evenly within gap
+        gap = upper - lower
+        assert gap > count, f"No room for {count} entities in ({lower}, {upper})"
+        new_positions = [lower + (gap * (i + 1)) // (count + 1) for i in range(count)]
+
+    for entity, position in zip(entities, new_positions):
+        if entity._position != position:
+            entity._position = position
