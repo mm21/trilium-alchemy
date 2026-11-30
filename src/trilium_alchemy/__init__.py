@@ -14,6 +14,7 @@ from .core import (
     Branch,
     Label,
     Relation,
+    BaseAttribute,
     BaseDeclarativeNote,
     BaseDeclarativeMixin,
     label,
@@ -24,6 +25,7 @@ from .core import (
     child,
     ReadOnlyError,
     ValidationError,
+    BaseEntity,
     State,
 )
 from .lib import (
@@ -53,6 +55,7 @@ __all__ = [
     "Branch",
     "Label",
     "Relation",
+    "BaseAttribute",
     "BaseDeclarativeNote",
     "BaseDeclarativeMixin",
     "label",
@@ -63,6 +66,7 @@ __all__ = [
     "child",
     "ReadOnlyError",
     "ValidationError",
+    "BaseEntity",
     "State",
     "CodeNote",
     "CssNote",

@@ -4,16 +4,16 @@ This module implements ORM access to Trilium and fundamental note capabilities.
 See the {ref}`user-guide` for a detailed walkthrough with examples.
 """
 
-__submodules__ = {
-    "session": None,
-    "note": None,
-    "branch": None,
-    "attribute": ["Label", "Relation"],
-    "declarative": None,
-    "exceptions": None,
-    "entity": ["State"],
-}
-__canonical_children__ = [k for k in __submodules__.keys()]
+__submodules__ = [
+    "session",
+    "note",
+    "branch",
+    "attribute",
+    "declarative",
+    "exceptions",
+    "entity",
+]
+__canonical_children__ = __submodules__
 
 # isort: off
 # <AUTOGEN_INIT>
@@ -30,6 +30,7 @@ from .branch import (
 from .attribute import (
     Label,
     Relation,
+    BaseAttribute,
 )
 from .declarative import (
     BaseDeclarativeNote,
@@ -46,6 +47,7 @@ from .exceptions import (
     ValidationError,
 )
 from .entity import (
+    BaseEntity,
     State,
 )
 
@@ -56,6 +58,7 @@ __all__ = [
     "Branch",
     "Label",
     "Relation",
+    "BaseAttribute",
     "BaseDeclarativeNote",
     "BaseDeclarativeMixin",
     "label",
@@ -66,6 +69,7 @@ __all__ = [
     "child",
     "ReadOnlyError",
     "ValidationError",
+    "BaseEntity",
     "State",
 ]
 # </AUTOGEN_INIT>
