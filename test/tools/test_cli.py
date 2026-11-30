@@ -721,6 +721,31 @@ def test_note_sync_template(request: FixtureRequest, session: Session, note: Not
     )
 
 
+def test_note_show(request: FixtureRequest, session: Session, note: Note):
+    note["showLabel"] = ""
+    note.labels.append_value("showInheritable", "value", inheritable=True)
+    child = Note("Show child", session=session)
+    child.relations.append_target("showRelation", note)
+    note += child
+    session.flush()
+    assert note.note_id
+    assert child.note_id
+
+    # show by note id and by search
+    _run(request, ["note", "--note-id", note.note_id, "show"])
+    _run(request, ["note", "--search", "#showLabel", "show"])
+
+    # show note with owned relation and inherited label
+    _run(request, ["note", "--note-id", child.note_id, "show"])
+
+    # no note selected
+    _run(request, ["note", "show"], 2)
+
+    # nonexistent note
+    _run(request, ["note", "--note-id", "nonexistent_id", "show"], 2)
+    _run(request, ["note", "--search", "#nonexistent_label", "show"], 2)
+
+
 def _restart_trilium(callable: Callable[[], None]):
     """
     Restart Trilium using docker, invoking the provided callback while shutdown.

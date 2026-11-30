@@ -8,9 +8,11 @@ import logging
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
-from typer import Context, Exit, Option
+from rich.markup import escape
+from typer import BadParameter, Context, Exit, Option
 
-from ...core import Note, Session
+from ...core import Label, Note, Relation, Session
+from ...core.attribute.attribute import BaseAttribute
 from ..utils import commit_changes
 from ._utils import (
     MainTyper,
@@ -112,20 +114,8 @@ def sync_template(
             raise Exit(1)
 
     # select notes if provided
-    assert ctx.parent
     if note_context.note_id or note_context.search:
-        # typer's Context inherits from click's Context whose `parent` field is of
-        # type click's Context, so cast required
-        parent_ctx = cast(Context, ctx.parent)
-        notes = get_notes(
-            parent_ctx,
-            note_context.session,
-            note_id=note_context.note_id,
-            search=note_context.search,
-            note_id_hint=lookup_param_hint(parent_ctx, "note_id"),
-            search_hint=lookup_param_hint(parent_ctx, "search"),
-        )
-        assert len(notes)
+        notes = _get_selected_notes(ctx)
 
     # dispatch operation now that inputs have been validated
     _sync_template(note_context.session, notes=notes, template=template)
@@ -136,6 +126,29 @@ def sync_template(
         dry_run=dry_run,
         yes=yes,
     )
+
+
+@app.command()
+def show(ctx: Context):
+    """
+    Show info about the selected note(s): title, type, MIME, paths, blob id, and owned
+    and inherited attributes.
+    """
+    note_context = _get_note_context(ctx)
+
+    if not (note_context.note_id or note_context.search):
+        parent_ctx = cast(Context, ctx.parent)
+        raise BadParameter(
+            "must provide note id or search string",
+            ctx=parent_ctx,
+            param_hint=" / ".join(
+                lookup_param_hint(parent_ctx, name) for name in ("note_id", "search")
+            ),
+        )
+
+    console = note_context.root_context.console
+    for note in _get_selected_notes(ctx):
+        console.print(_show_note(note))
 
 
 @dataclass(kw_only=True)
@@ -150,6 +163,67 @@ def _get_note_context(ctx: Context) -> NoteContext:
     note_context = ctx.obj
     assert isinstance(note_context, NoteContext)
     return note_context
+
+
+def _get_selected_notes(ctx: Context) -> list[Note]:
+    """
+    Get notes selected by note id or search string passed to the `note` command.
+    """
+    note_context = _get_note_context(ctx)
+    assert note_context.note_id or note_context.search
+
+    # typer's Context inherits from click's Context whose `parent` field is of
+    # type click's Context, so cast required
+    assert ctx.parent
+    parent_ctx = cast(Context, ctx.parent)
+
+    notes = get_notes(
+        parent_ctx,
+        note_context.session,
+        note_id=note_context.note_id,
+        search=note_context.search,
+        note_id_hint=lookup_param_hint(parent_ctx, "note_id"),
+        search_hint=lookup_param_hint(parent_ctx, "search"),
+    )
+    assert len(notes)
+
+    return notes
+
+
+def _show_note(note: Note) -> str:
+    """
+    Get a multi-line description of the note including its attributes, with rich markup.
+    """
+    indent = " " * 4
+    lines: list[str] = [note.summary(rich=True)]
+
+    owned = list(note.attributes.owned)
+    inherited = list(note.attributes.inherited)
+
+    lines.append(f"{indent}Owned attributes:{'' if owned else ' None'}")
+    lines += [f"{indent * 2}{_format_attribute(attr)}" for attr in owned]
+
+    lines.append(f"{indent}Inherited attributes:{'' if inherited else ' None'}")
+    lines += [
+        f"{indent * 2}{_format_attribute(attr)} (from {attr.note.repr(brief=True, rich=True)})"
+        for attr in inherited
+    ]
+
+    return "\n".join(lines)
+
+
+def _format_attribute(attr: BaseAttribute) -> str:
+    """
+    Format attribute using Trilium's attribute syntax, e.g. `#name=value` or
+    `~name=<target>`, with rich markup.
+    """
+    if isinstance(attr, Label):
+        value = f"={escape(attr.value)}" if attr.value else ""
+        return f"[cyan]#{escape(attr.name)}[/cyan]{value}"
+
+    assert isinstance(attr, Relation)
+    target = attr.target.repr(brief=True, rich=True)
+    return f"[magenta]~{escape(attr.name)}[/magenta]={target}"
 
 
 def _sync_template(
