@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Literal
 
+from rich.text import Text
+from rich.tree import Tree
 from typer import Argument, BadParameter, Context, Option
 
 from ...core import BaseDeclarativeNote, Note, Session
@@ -233,6 +235,16 @@ def cleanup_positions(
     )
 
 
+@app.command()
+def show(ctx: Context):
+    """
+    Show the target note's place in the tree: all paths from root, with the target
+    marked by `*`, along with its immediate children.
+    """
+    tree_context = _get_tree_context(ctx)
+    tree_context.root_context.console.print(_build_tree(tree_context.target_note))
+
+
 @dataclass(kw_only=True)
 class TreeContext:
     root_context: RootContext
@@ -244,3 +256,45 @@ def _get_tree_context(ctx: Context) -> TreeContext:
     tree_context = ctx.obj
     assert isinstance(tree_context, TreeContext)
     return tree_context
+
+
+def _build_tree(target_note: Note) -> Tree:
+    """
+    Build a renderable tree with all paths from root to the target note, merging common
+    ancestors, and the target note's children under each of its occurrences.
+    """
+    paths = target_note.paths
+    root = paths[0][0]
+
+    # mapping of path to its node in the tree
+    nodes: dict[tuple[Note, ...], Tree] = {
+        (root,): Tree(_format_note(root, is_target=root is target_note))
+    }
+
+    for path in paths:
+        assert path[0] is root
+
+        for depth in range(2, len(path) + 1):
+            key = tuple(path[:depth])
+            if key not in nodes:
+                note = key[-1]
+                nodes[key] = nodes[key[:-1]].add(
+                    _format_note(note, is_target=note is target_note)
+                )
+
+        for child in target_note.children:
+            nodes[tuple(path)].add(_format_note(child))
+
+    return nodes[(root,)]
+
+
+def _format_note(note: Note, *, is_target: bool = False) -> Text:
+    """
+    Format note as `title (note_id)`, using `Text` rather than markup so the title is
+    rendered literally.
+    """
+    return Text.assemble(
+        ("* ", "bold green") if is_target else "",
+        (note.title, "bold green" if is_target else ""),
+        (f" ({note.note_id})", "dim"),
+    )

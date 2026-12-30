@@ -494,6 +494,51 @@ def test_tree_cleanup_positions(request: FixtureRequest, session: Session, note:
     assert child_label3.position == 30
 
 
+def test_tree_show(request: FixtureRequest, session: Session, note: Note):
+    parent1 = Note("Parent 1", session=session)
+    parent2 = Note("Parent 2", session=session)
+    target = Note("Target [bold] :smile:", session=session)
+    target["showTarget"] = ""
+    child1 = Note("Child 1", session=session)
+    child2 = Note("Child 2", session=session)
+    grandchild = Note("Grandchild", session=session)
+
+    # place target under multiple parents
+    note += [parent1, parent2]
+    parent1 += target
+    parent2 += target
+    target += [child1, child2]
+    child1 += grandchild
+    session.flush()
+    assert target.note_id
+
+    expected = f"""\
+root (root)
+└── {note.title} ({note.note_id})
+    ├── Parent 1 ({parent1.note_id})
+    │   └── * {target.title} ({target.note_id})
+    │       ├── Child 1 ({child1.note_id})
+    │       └── Child 2 ({child2.note_id})
+    └── Parent 2 ({parent2.note_id})
+        └── * {target.title} ({target.note_id})
+            ├── Child 1 ({child1.note_id})
+            └── Child 2 ({child2.note_id})
+"""
+
+    # show by note id and by search
+    assert _run(request, ["tree", "--note-id", target.note_id, "show"]) == expected
+    assert _run(request, ["tree", "--search", "#showTarget", "show"]) == expected
+
+    # show root by default
+    assert _run(request, ["tree", "show"]) == (
+        f"* root (root)\n└── {note.title} ({note.note_id})\n"
+    )
+
+    # nonexistent note
+    _run(request, ["tree", "--note-id", "nonexistent_id", "show"], 2)
+    _run(request, ["tree", "--search", "#nonexistent_label", "show"], 2)
+
+
 def test_fs(request: FixtureRequest, session: Session, note: Note, tmp_path: Path):
     # add a label to parent note so we can search for it later
     note["note1_parent"] = ""
@@ -767,9 +812,9 @@ def _run(
     request: FixtureRequest,
     cmd: list[str | Path],
     exit_code: int = 0,
-):
+) -> str:
     """
-    Run command and verify exit code.
+    Run command and verify exit code, returning its stdout.
     """
     cmd_norm = _normalize_cmd(cmd)
     print_stdout = bool(request.config.getoption("--cli-stdout"))
@@ -786,6 +831,7 @@ def _run(
         print(DIVIDER)
 
     assert result.exit_code == exit_code
+    return result.stdout
 
 
 def _normalize_cmd(cmd: list[str | Path]) -> list[str]:

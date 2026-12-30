@@ -214,6 +214,30 @@ trilium-alchemy tree import /path/to/my-notes.zip
 trilium-alchemy tree --search "#myProjects" import /path/to/my-cool-project.zip
 ```
 
+### Tree hierarchy
+
+Show where a note is located in the tree, along with its immediate children:
+
+```bash
+# show root and its children
+trilium-alchemy tree show
+
+# show all paths to a specific note, along with its children
+trilium-alchemy tree --search "#myCoolProject" show
+```
+
+Example output, with the target note marked by `*`:
+
+```
+root (root)
+└── Projects (sD5bZtMbkjVv)
+    └── * My cool project (oG3kVb2rXDms)
+        ├── Design (TRJq0fWc1BzF)
+        └── Tasks (Hki8uYp4nARe)
+```
+
+If the note is cloned to multiple places, each of them is shown.
+
 ### Template sync
 
 As you develop templates, you may want to keep existing instances up to date. Attributes are inherited, but child notes are not updated when you update the template.
