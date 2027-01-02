@@ -1208,7 +1208,7 @@ wheels = [
 
 [[package]]
 name = "pyprojkit"
-version = "0.11.0"
+version = "0.11.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "doit" },
@@ -1218,9 +1218,9 @@ dependencies = [
     { name = "tomlkit" },
     { name = "yamlcore" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/9f/70/b368173a7ef6a243cb114ca8f71053fd226fd9f72d1e61fd0fddd56b2fb5/pyprojkit-0.11.0.tar.gz", hash = "sha256:a602439b68097c9a7b8e29e0a7510b384ecb5708b7afcacaf3a303652bd3f4b8", size = 116798, upload-time = "2027-01-01T22:26:48.187Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ae/39/8208b9184cac4f538441fd20a8a0d28cb4f6ef92f1ca6b144272ffe444b8/pyprojkit-0.11.1.tar.gz", hash = "sha256:f848c75a5640768bf1d02bf941c66ff1e3fbbc2a7c8dddb858bb5d32263506db", size = 119034, upload-time = "2027-01-02T06:44:29.588Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8a/52/be175d27d15776bdcc698172a3302789a6ecd8756b87d65e824b7b439e81/pyprojkit-0.11.0-py3-none-any.whl", hash = "sha256:80f069f1d38747cf73a3d453da8c364df92a7d39b8cf6c8baf989ced4b017a62", size = 113391, upload-time = "2027-01-01T22:26:47.243Z" },
+    { url = "https://files.pythonhosted.org/packages/a8/04/04264fee47f0e1a8e1a6d81f74c4a50ca8deea9203fd8b698a52f2e8948a/pyprojkit-0.11.1-py3-none-any.whl", hash = "sha256:25a02e8c1c6082fbb7646a409d4fd115ab0dd8f8342b75f97ca91d748aebd37c", size = 115155, upload-time = "2027-01-02T06:44:28.483Z" },
 ]
 
 [package.optional-dependencies]
@@ -1749,7 +1749,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "pexpect", specifier = ">=4.9.0,<5" },
-    { name = "pyprojkit", extras = ["all"], specifier = ">=0.11.0,<0.12.0" },
+    { name = "pyprojkit", extras = ["all"], specifier = ">=0.11.1,<0.12.0" },
     { name = "pytest-dependency", specifier = ">=0.6.1,<0.7.0" },
     { name = "sphinxcontrib-plantuml", specifier = ">=0.25,<0.26" },
     { name = "sphinxcontrib-typer", specifier = ">=0.10.0,<0.11.0" },

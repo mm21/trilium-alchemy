@@ -43,6 +43,8 @@ Generated in `.github/workflows` from `ProjectConfig.github`; don't edit them by
 - `pyprojkit-release.yml`: makes a release; see below.
 - `pyprojkit-docs.yml`: builds docs and deploys them to GitHub Pages. Triggered by releases; to redeploy without one, run `gh workflow run pyprojkit-docs.yml -f ref=<tag>`.
 
+If jobs need native dependencies, e.g. libraries or command-line tools, list their Debian packages in `GitHubConfig.apt_packages`. For any other setup, add GitHub Actions steps to `GitHubConfig.setup_steps`. Don't override `steps` for these, as that replaces all steps of a job, including those updated along with pyprojkit. Setup steps also run in the release job, with its permission to publish, so pin third-party actions by commit.
+
 ## Initial repo setup
 
 One-time setup of the GitHub repository, which requires admin access to it. These change the repository's settings, so only run them when the user asks:

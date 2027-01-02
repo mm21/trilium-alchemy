@@ -37,6 +37,16 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951  # v10.4.2
         with:
           version: 0.14.0
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends graphviz
+      - name: Install PlantUML
+        run: |
+          dir="$RUNNER_TEMP/plantuml"
+          jar="$dir/plantuml-mit-1.2026.6.jar"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$jar" https://github.com/plantuml/plantuml/releases/download/v1.2026.6/plantuml-mit-1.2026.6.jar
+          echo "5814ab31dd569f3772747c3a0c1b52fd3bf2996b8132c62d17006d758c2d3fe3  $jar" | sha256sum --check
+          echo "$dir" >> "$GITHUB_PATH"
+        shell: bash
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
