@@ -979,9 +979,10 @@ def _run(
 
 def _normalize_output(output: str) -> str:
     """
-    Undo formatting of error messages, which are wrapped in a box.
+    Undo formatting of error messages, which are wrapped in a box and may have colors.
     """
-    return " ".join(re.sub(r"\x1b\[[0-9;]*m|[│╭╮╰╯─]", " ", output).split())
+    text = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    return " ".join(re.sub(r"[│╭╮╰╯─]", " ", text).split())
 
 
 def _normalize_cmd(cmd: list[str | Path]) -> list[str]:
