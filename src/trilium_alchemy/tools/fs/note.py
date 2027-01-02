@@ -71,7 +71,7 @@ def dump_note(
     # write content if it doesn't exist or is out of date
     current_blob_id = (
         get_digest(content_file.read_bytes())
-        if check_content_hash
+        if check_content_hash and content_file.exists()
         else (current_meta.blob_id if current_meta else None)
     )
     if not content_file.exists() or current_blob_id != note.blob_id:

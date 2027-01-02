@@ -279,6 +279,15 @@ def test_binary(session: Session, note: Note, tmp_path: Path):
     assert child.labels.get_values("label1") == ["value1", "value2"]
 
 
+def test_dump_check_content_hash(note: Note, tmp_path: Path):
+    """
+    Check content hash when there's no existing content.
+    """
+    stats = dump_tree(tmp_path, [note], check_content_hash=True)
+    assert stats.update_count == 1
+    assert (tmp_path / _map_note_dir(note) / "content.txt").is_file()
+
+
 def test_load_tree_errors(
     request: FixtureRequest, session: Session, note: Note, tmp_path: Path
 ):
