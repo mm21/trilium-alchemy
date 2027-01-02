@@ -109,11 +109,7 @@ class Content(NoteStatefulExtension):
         """
         if model is None:
             # newly created, initialize to empty content
-            if self._is_string:
-                self._backing.blob = ""
-            else:
-                self._backing.blob = b""
-
+            self._backing.blob = ""
             self._backing.digest = get_digest(self._backing.blob)
         else:
             # get digest from model, only fetch content if accessed by user
@@ -146,7 +142,11 @@ class Content(NoteStatefulExtension):
             self._fetch_check()
             blob = self._backing.blob
 
-        assert blob is not None
+            # a new note's type may be set after its content is initialized, so get
+            # empty content according to its current type
+            if not blob:
+                blob = "" if self._is_string else b""
+
         return blob
 
     def _set(self, blob: str | bytes | IO):

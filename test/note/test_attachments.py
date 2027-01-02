@@ -5,6 +5,8 @@ from pytest import raises
 
 from trilium_alchemy import Attachment, Note, Session, State
 
+from ..conftest import create_session
+
 # arbitrary binary payloads; Trilium doesn't validate that they're real images
 IMG1 = b"\x89PNG\r\n\x1a\n" + b"first image payload" * 4
 IMG2 = b"\x89PNG\r\n\x1a\n" + b"second image payload" * 4
@@ -199,6 +201,88 @@ def test_note_init_attachments(session: Session, note: Note, tmp_path: Path):
 
     child.invalidate()
     assert {a.content for a in child.attachments} == {IMG1, IMG2}
+
+
+def test_unassigned(session: Session):
+    attachment = Attachment(title="a.png", content=IMG1, session=session)
+    with raises(ValueError, match="has not been assigned to a note"):
+        _ = attachment.note
+
+
+def test_from_id(session: Session, note: Note):
+    """
+    Get an attachment by id, without having fetched its note.
+    """
+    note.attachments = [Attachment(title="a.png", content=IMG1, session=session)]
+    note.flush()
+    attachment_id = note.attachments[0].attachment_id
+    assert attachment_id
+
+    with create_session() as session2:
+        attachment = Attachment._from_id(attachment_id, session=session2)
+        assert attachment.note.note_id == note.note_id
+        assert attachment.title == "a.png"
+        assert attachment.content == IMG1
+        assert attachment.utc_date_modified is not None
+
+
+def test_delete(session: Session, note: Note):
+    """
+    Deleting an attachment removes it from its note.
+    """
+    attachment1 = Attachment(title="a.png", content=IMG1, session=session)
+    attachment2 = Attachment(title="b.png", content=IMG2, session=session)
+    note.attachments = [attachment1, attachment2]
+    note.flush()
+
+    attachment1.delete()
+    assert list(note.attachments) == [attachment2]
+
+    session.flush()
+    note.invalidate()
+    assert [a.title for a in note.attachments] == ["b.png"]
+
+
+def test_list(session: Session, note: Note, tmp_path: Path):
+    """
+    Modify attachments by index and slice, normalizing each item.
+    """
+    img1 = _write_image(tmp_path, "a.png", IMG1)
+    img2 = _write_image(tmp_path, "b.png", IMG2)
+
+    assert repr(note.attachments) == "None"
+
+    note.attachments = [img1]
+    attachment1 = note.attachments[0]
+    assert repr(note.attachments) == str(attachment1)
+
+    # no change if assigned to itself
+    note.attachments = note.attachments
+    assert list(note.attachments) == [attachment1]
+
+    note.attachments[0] = img2
+    assert [a.title for a in note.attachments] == ["b.png"]
+    assert attachment1.state is not State.CREATE
+
+    note.attachments[1:] = [img1, img2]
+    assert [a.title for a in note.attachments] == ["b.png", "a.png", "b.png"]
+
+    del note.attachments[0]
+    assert [a.title for a in note.attachments] == ["a.png", "b.png"]
+
+    del note.attachments[:]
+    assert len(note.attachments) == 0
+    assert note._is_clean
+
+
+def test_invalid_content(session: Session):
+    with raises(ValueError, match="Invalid attachment content type"):
+        Attachment(title="a.png", content=123, session=session)  # type: ignore
+
+    # content is set by its own setter
+    attachment = Attachment(title="a.png", content=IMG1, session=session)
+    with raises(NotImplementedError):
+        attachment._content_ext._setattr(IMG2)
 
 
 def _write_image(tmp_path: Path, name: str, data: bytes) -> Path:

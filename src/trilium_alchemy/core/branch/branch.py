@@ -88,10 +88,6 @@ class BranchDriver(BaseDriver[EtapiBranchModel]):
 
 class BranchModel(BaseEntityModel):
     @property
-    def etapi_model(self) -> type[EtapiBranchModel]:
-        return EtapiBranchModel
-
-    @property
     def driver_cls(self) -> type[BranchDriver]:
         return BranchDriver
 

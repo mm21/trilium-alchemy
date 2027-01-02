@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
+from abc import ABC
 
 from alchemizer import BaseDriver as _BaseDriver
 from alchemizer import BaseEntityModel as _BaseEntityModel
@@ -27,14 +27,6 @@ class BaseEntityModel[EtapiModelT: BaseModel, DriverT: BaseDriver](
     Abstraction of data model which is stored as a record in Trilium's database,
     encapsulating both locally modified data and data as received from Trilium.
     """
-
-    @property
-    @abstractmethod
-    def etapi_model(self) -> type[EtapiModelT]:
-        """
-        Pydantic model used in etapi.
-        """
-        ...
 
     def check_newer(self, model: EtapiModelT) -> bool:
         assert isinstance(

@@ -4,6 +4,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -12,7 +13,7 @@ from pytest import FixtureRequest, skip
 from typer.testing import CliRunner
 
 from trilium_alchemy import *
-from trilium_alchemy.tools.cli.main import app
+from trilium_alchemy.tools.cli.main import app, run
 from trilium_alchemy.tools.config import Config, InstanceConfig
 from trilium_alchemy.tools.fs.tree import _map_note_dir
 
@@ -183,6 +184,121 @@ def test_config(request: FixtureRequest, session: Session, tmp_path: Path):
         ],
         2,
     )
+
+
+def test_config_invalid(tmp_path: Path):
+    with pytest.raises(ValueError, match="either token or password must be provided"):
+        InstanceConfig(host=HOST)
+
+    with pytest.raises(ValueError, match="folder does not exist"):
+        InstanceConfig(host=HOST, token="token", data_dir=tmp_path / "nonexistent")
+
+    # type errors are reported by pydantic
+    with pytest.raises(ValueError, match="not a valid path"):
+        InstanceConfig(host=HOST, token="token", data_dir=123)  # type: ignore
+
+
+def test_missing_options():
+    """
+    Connection info must come from options or the environment.
+    """
+    env: dict[str, str | None] = {
+        name: None for name in os.environ if name.startswith("TRILIUM_ALCHEMY_")
+    }
+
+    result = runner.invoke(app, ["check"], env=env)
+    assert result.exit_code == 2
+    assert "either --host/--instance must be passed" in _normalize_output(result.output)
+
+    result = runner.invoke(app, ["--host", HOST, "check"], env=env)
+    assert result.exit_code == 2
+    assert "either --token/--password must be passed" in _normalize_output(
+        result.output
+    )
+
+
+def test_run(monkeypatch: pytest.MonkeyPatch):
+    """
+    Entry point of the installed command.
+    """
+    monkeypatch.setattr(sys, "argv", ["trilium-alchemy", "check"])
+
+    with pytest.raises(SystemExit) as exc_info:
+        run()
+
+    assert exc_info.value.code == 0
+    assert log_handler.test_logs[-1].startswith(f"Connected to Trilium host '{HOST}'")
+
+
+def test_db_errors(
+    request: FixtureRequest,
+    session: Session,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+):
+    config_path = tmp_path / "test-config.yaml"
+    config = Config(
+        instances={"test": InstanceConfig(host=session.host, token=session._token)}
+    )
+    config.dump_yaml(config_path)
+    src = tmp_path / "src.db"
+    src.write_bytes(b"backup")
+    data_dir = tmp_path / "data"
+    (data_dir / "backup").mkdir(parents=True)
+
+    # don't access the database of the instance used for testing
+    monkeypatch.delenv("TRILIUM_ALCHEMY_DATA_DIR")
+
+    # data dir passed as option rather than in config file
+    from_config: list[str | Path] = ["--instance", "test", "--config-file", config_path]
+    _run(request, [*from_config, "db", "--data-dir", data_dir, "backup"], 2)
+
+    # data dir required, but not passed
+    _run(request, ["db", "backup", "--verify"], 2)
+    _run(request, ["db", "restore", src], 2)
+
+    db: list[str | Path] = ["db", "--data-dir", data_dir]
+    dest = data_dir / "document.db"
+
+    # confirm before restoring
+    for response, restored in (("n", False), ("y", True)):
+        result = runner.invoke(
+            app, [str(arg) for arg in (*db, "restore", src)], input=response
+        )
+        assert result.exit_code == 0
+        assert dest.exists() is restored
+    assert dest.read_bytes() == b"backup"
+
+    # backup isn't found in this data dir
+    _run(request, [*db, "backup", "--name", "test-errors", "--verify"], 1)
+
+    # invalid name is rejected by Trilium
+    def fail(self: Session, name: str):
+        raise ValueError(f"invalid name: {name}")
+
+    with monkeypatch.context() as m:
+        m.setattr(Session, "backup", fail)
+        _run(request, [*db, "backup"], 1)
+
+
+@pytest.mark.parametrize("age", [60, 24 * 60 * 60 + 1])
+def test_db_stale_backup(
+    request: FixtureRequest,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    age: int,
+):
+    """
+    Verification fails if there's only a backup written previously.
+    """
+    monkeypatch.delenv("TRILIUM_ALCHEMY_DATA_DIR")
+    backup_path = tmp_path / "backup" / "backup-now.db"
+    backup_path.parent.mkdir()
+    backup_path.write_bytes(b"")
+    mod_time = time.time() - age
+    os.utime(backup_path, (mod_time, mod_time))
+
+    _run(request, ["db", "--data-dir", tmp_path, "backup", "--verify"], 1)
 
 
 @pytest.mark.slow
@@ -448,6 +564,33 @@ def test_tree_push(
         ],
         1,
     )
+
+
+def test_export_invalid_dest(request: FixtureRequest, tmp_path: Path):
+    _run(request, ["tree", "export", tmp_path / "nonexistent" / "root.zip"], 2)
+
+
+def test_commit_prompt(request: FixtureRequest, session: Session, note: Note):
+    """
+    Changes aren't committed for a dry run or if declined.
+    """
+    create_label(session.api, note, "label1", "", 1)
+    create_label(session.api, note, "label2", "", 2)
+    assert note.note_id
+    cmd = ["tree", "--note-id", note.note_id, "cleanup-positions"]
+
+    def get_positions() -> list[int]:
+        note.refresh()
+        return [label.position for label in note.labels.owned]
+
+    _run(request, [*cmd, "--dry-run"])
+    assert get_positions() == [1, 2]
+
+    for response, positions in (("n", [1, 2]), ("y", [10, 20])):
+        result = runner.invoke(app, cmd, input=response)
+        assert result.exit_code == 0
+        assert "Proceed with committing changes?" in result.output
+        assert get_positions() == positions
 
 
 def test_tree_cleanup_positions(request: FixtureRequest, session: Session, note: Note):
@@ -832,6 +975,14 @@ def _run(
 
     assert result.exit_code == exit_code
     return result.stdout
+
+
+def _normalize_output(output: str) -> str:
+    """
+    Undo formatting of error messages, which are wrapped in a box and may have colors.
+    """
+    text = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    return " ".join(re.sub(r"[│╭╮╰╯─]", " ", text).split())
 
 
 def _normalize_cmd(cmd: list[str | Path]) -> list[str]:

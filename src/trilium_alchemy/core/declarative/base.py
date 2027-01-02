@@ -662,10 +662,6 @@ class BaseDeclarativeNote(Note, BaseDeclarativeMixin):
             basename = content_file[-1]
             module_rel = content_file[:-1]
 
-            if hasattr(module, "__module__"):
-                # have a module, we want a package
-                del module_path[-1]
-
             module_content = ".".join(module_path + module_rel)
             content_path = str(importlib.resources.files(module_content) / basename)
 

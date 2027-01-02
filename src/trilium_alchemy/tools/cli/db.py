@@ -166,9 +166,9 @@ def backup(
 
         delta = datetime.datetime.now() - mod_datetime
 
-        if delta.seconds > MAX_BACKUP_TIME_DELTA:
+        if delta.total_seconds() > MAX_BACKUP_TIME_DELTA:
             raise CliError(
-                f"Backup '{backup_path}' was written {delta.seconds} seconds ago, which is more than the expected maximum of {MAX_BACKUP_TIME_DELTA}"
+                f"Backup '{backup_path}' was written {delta.total_seconds():.0f} seconds ago, which is more than the expected maximum of {MAX_BACKUP_TIME_DELTA}"
             )
 
         verify_str = (

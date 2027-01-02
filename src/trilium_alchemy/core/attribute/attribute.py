@@ -86,10 +86,6 @@ class AttributeDriver(BaseDriver[EtapiAttributeModel]):
 
 class AttributeModel(BaseEntityModel):
     @property
-    def etapi_model(self) -> type[EtapiAttributeModel]:
-        return EtapiAttributeModel
-
-    @property
     def driver_cls(self) -> type[AttributeDriver]:
         return AttributeDriver
 
