@@ -29,5 +29,3 @@ __all__ = [
     "child",
 ]
 # </AUTOGEN_INIT>
-
-__canonical_syms__ = __all__

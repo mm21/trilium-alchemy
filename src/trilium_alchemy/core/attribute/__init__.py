@@ -18,5 +18,3 @@ from .attribute import (
 
 __all__ = ["Label", "Relation", "BaseAttribute"]
 # </AUTOGEN_INIT>
-
-__canonical_syms__ = __all__

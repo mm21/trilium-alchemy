@@ -167,7 +167,7 @@ class RootContext:
                 f"failed to load config file '{config_file}': {e}",
                 ctx=ctx,
                 param_hint=lookup_param_hint(ctx, "config_file"),
-            )
+            ) from e
 
         # get instance from config
         instance = config.instances.get(instance_name)
@@ -183,9 +183,9 @@ class RootContext:
     def create_session(self) -> Session:
         try:
             return self.instance.create_session()
-        except Exception:
+        except Exception as e:
             # would have already logged error
-            raise Exit(code=1)
+            raise Exit(code=1) from e
 
 
 if __name__ == "__main__":

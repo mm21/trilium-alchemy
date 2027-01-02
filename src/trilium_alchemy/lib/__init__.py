@@ -4,7 +4,6 @@ hierarchies and extensions encapsulated in a Python package.
 """
 
 __submodules__ = ["note_types", "extension_types", "system_types"]
-__canonical_children__ = __submodules__
 
 # isort: off
 # <AUTOGEN_INIT>

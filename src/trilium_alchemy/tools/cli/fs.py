@@ -163,7 +163,7 @@ def load(
     except ValidationError as e:
         errors = "\n".join(e.errors)
         _logger.error(f"Found errors upon loading notes:\n{errors}")
-        raise Exit(code=1)
+        raise Exit(code=1) from e
 
     commit_changes(session, root_context.console, dry_run=dry_run, yes=yes)
 

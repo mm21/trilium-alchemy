@@ -228,13 +228,15 @@ trilium-alchemy tree --search "#myCoolProject" show
 
 Example output, with the target note marked by `*`:
 
-```
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_tree_show" show="stdout" -->
+```text
 root (root)
 └── Projects (sD5bZtMbkjVv)
     └── * My cool project (oG3kVb2rXDms)
         ├── Design (TRJq0fWc1BzF)
         └── Tasks (Hki8uYp4nARe)
 ```
+<!-- pyprojkit-example-end -->
 
 If the note is cloned to multiple places, each of them is shown.
 

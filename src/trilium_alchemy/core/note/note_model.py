@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import contextlib
+from collections.abc import Generator
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING, Generator
+from typing import TYPE_CHECKING
 
 from trilium_client.exceptions import NotFoundException
 from trilium_client.models.create_note_def import CreateNoteDef
@@ -24,10 +26,8 @@ class NoteDriver(BaseDriver[EtapiNoteModel]):
     def fetch(self) -> EtapiNoteModel | None:
         assert self.note.note_id
         model: EtapiNoteModel | None = None
-        try:
+        with contextlib.suppress(NotFoundException):
             model = self.session.api.get_note_by_id(self.note.note_id)
-        except NotFoundException:
-            pass
         return model
 
     def flush_create(
@@ -79,10 +79,8 @@ class NoteDriver(BaseDriver[EtapiNoteModel]):
         # if parent was added to sorter, mark it as done
         # (it may not have been part of sorter, even though it's dirty, if e.g.
         # the user called .flush() directly)
-        try:
+        with contextlib.suppress(ValueError):
             sorter.done(parent_branch)
-        except ValueError:
-            pass
 
         # return note model for processing
         yield response.note

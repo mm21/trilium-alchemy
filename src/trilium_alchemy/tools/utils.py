@@ -45,9 +45,8 @@ def commit_changes(
     if dry_run:
         return
 
-    if not yes:
-        if not typer.confirm("Proceed with committing changes?"):
-            return
+    if not yes and not typer.confirm("Proceed with committing changes?"):
+        return
 
     # commit changes
     session.flush()

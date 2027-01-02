@@ -2,15 +2,12 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from bisect import bisect_right
-from collections.abc import MutableSequence, MutableSet
+from collections.abc import Iterable, Iterator, MutableSequence, MutableSet, Sequence
+from collections.abc import Set as AbstractSet
 from pprint import pformat
 from typing import (
     TYPE_CHECKING,
-    AbstractSet,
     Any,
-    Iterable,
-    Iterator,
-    Sequence,
     overload,
 )
 
@@ -93,7 +90,9 @@ class BaseEntityCollection[EntityT: BaseEntity](NoteStatefulExtension, ABC):
         assert note in {
             self._note,
             None,
-        }, f"Entity {entity} attempted to bind to {self._note} but was already bound to {note}"
+        }, (
+            f"Entity {entity} attempted to bind to {self._note} but was already bound to {note}"
+        )
 
         # assign note if not set
         if note is None:
@@ -128,9 +127,9 @@ class BaseEntityCollection[EntityT: BaseEntity](NoteStatefulExtension, ABC):
     def _invoke_normalize(self, value: Any) -> EntityT:
         if not isinstance(value, self._child_cls):
             value = self._normalize(value)
-            assert isinstance(
-                value, self._child_cls
-            ), f"{value} is not an instance of {self._child_cls}"
+            assert isinstance(value, self._child_cls), (
+                f"{value} is not an instance of {self._child_cls}"
+            )
         return value
 
     def _normalize(self, obj: Any, /) -> EntityT:
@@ -258,14 +257,14 @@ class BaseEntityList[EntityT: OrderedEntity](
         prev_position: int = -1
         for entity in self._norm_entity_list:
             # ensure entity hasn't been seen before
-            assert (
-                entity not in entity_set
-            ), f"Entity {entity} has multiple occurrences in list owned by {self._note}"
+            assert entity not in entity_set, (
+                f"Entity {entity} has multiple occurrences in list owned by {self._note}"
+            )
 
             # ensure positions are consistent
-            assert (
-                entity._position > prev_position
-            ), f"Entity {entity} has position {entity._position} <= previous entity {prev_position}; possibly already placed in list owned by {self._note}"
+            assert entity._position > prev_position, (
+                f"Entity {entity} has position {entity._position} <= previous entity {prev_position}; possibly already placed in list owned by {self._note}"
+            )
 
             entity_set.add(entity)
             prev_position = entity._position
@@ -277,7 +276,7 @@ class BaseEntityList[EntityT: OrderedEntity](
         if self is obj:
             return
 
-        new_list = [e for e in obj]
+        new_list = list(obj)
         prev_entity_list = self._norm_entity_list
         self._entity_list = new_list
 
@@ -377,7 +376,7 @@ class BaseEntitySet[EntityT: BaseEntity](
         if self is obj:
             return
 
-        new_set = {e for e in obj}
+        new_set = set(obj)
         prev_entity_set = self._norm_entity_set
         self._entity_set = new_set
 
@@ -442,7 +441,7 @@ def _fill_positions(entities: Sequence[OrderedEntity], lower: int, upper: int | 
 
     if (
         positions[0] > lower
-        and all(a < b for a, b in zip(positions, positions[1:]))
+        and all(a < b for a, b in zip(positions, positions[1:], strict=False))
         and (upper is None or positions[-1] < upper)
     ):
         return
@@ -456,6 +455,6 @@ def _fill_positions(entities: Sequence[OrderedEntity], lower: int, upper: int | 
         assert gap > count, f"No room for {count} entities in ({lower}, {upper})"
         new_positions = [lower + (gap * (i + 1)) // (count + 1) for i in range(count)]
 
-    for entity, position in zip(entities, new_positions):
+    for entity, position in zip(entities, new_positions, strict=False):
         if entity._position != position:
             entity._position = position

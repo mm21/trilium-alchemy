@@ -43,7 +43,9 @@ or prefix commands with `uv run` (e.g. `uv run pytest`, `uv run doit`) to run th
 
 ### Environment
 
-From the root folder, copy `.env.example` to `.env` and fill in the variables. Not all tests require all of them, e.g. `TRILIUM_ALCHEMY_DATA_DIR` is only used to verify that backups were created. However it's encouraged to provide all of them so you can run all the tests.
+Tests need a Trilium server. By default, a disposable instance is started using [docker](https://docs.docker.com/get-started/get-docker/) and removed afterward, so no setup is needed besides installing docker.
+
+To use your own instance instead, copy `.env.example` to `.env` in the root folder and fill in all of the variables. `test_db` restarts the instance using `docker compose`, so it's expected to be the one from `docker-compose.yaml`.
 
 ## Command-line targets
 
@@ -51,18 +53,21 @@ There are a number of `doit` tasks to facilitate development workflows. Targets 
 
 Simply run `doit` with the corresponding task name:
 
-- `format`: Runs formatters: `autoflake`, `isort`, `black`, `toml-sort`
-- `doc`: Builds HTML documentation
+- `sync`: Updates files generated from `pyprojconf.py`, such as parts of `pyproject.toml` and `README.md`
+- `format`: Runs formatters: `ruff`, `docfmt`, `toml-sort`
+- `examples`: Updates examples in `README.md` and documentation from testcases in `test/examples/test_docs.py`
+- `doc`: Builds HTML documentation; requires Graphviz, Java, and the PlantUML `.jar` named in `doc/conf.py` on the `PATH`
 - `analysis`: Runs `mypy` and `pyright`
 - `test`: Runs tests and generates coverage reports (HTML, XML, `.coverage`)
-- `badges`: Parses test reports and updates pytest and coverage badges
+- `badges`: Parses test reports and updates coverage badge
+- `preflight`: Runs all of the above, and tests with each supported Python version
 
 For example, to run all tests and generate reports, run `doit test`.
 
 ## Running tests
 
 ```{warning}
-Please use a separate, "disposable" Trilium instance to run the tests. Running the full suite creates and deletes 100+ notes within a short amount of time, cluttering your database. Additionally there is the potential to expose bugs (in either TriliumAlchemy or Trilium itself), however unlikely, which could corrupt your data.
+If using your own Trilium instance, please use a separate, "disposable" one to run the tests. Running the full suite creates and deletes 100+ notes within a short amount of time, cluttering your database. Additionally there is the potential to expose bugs (in either TriliumAlchemy or Trilium itself), however unlikely, which could corrupt your data.
 
 The runner will detect existing notes and require you to pass `--clobber` if you want it to proceed running tests, acknowledging existing data may be inadvertently deleted if e.g. there is such a bug.
 ```
@@ -80,8 +85,7 @@ pytest test/note/test_note.py::test_create
 To get a new {obj}`Session` and a new {obj}`Note` for testing, simply create a test (function starting with `test`) which takes arguments called `session` and `note` respectively. For example:
 
 ```python
-def test_create(session: Session, note: Note):
-    ...
+def test_create(session: Session, note: Note): ...
 ```
 
 Here a new {obj}`Session` will be created, along with a new {obj}`Note`. The note is automatically deleted after the test exits.

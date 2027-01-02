@@ -147,7 +147,7 @@ def backup(
     try:
         session.backup(backup_name)
     except Exception as e:
-        raise CliError(f"Trilium failed to create backup: {e}")
+        raise CliError(f"Trilium failed to create backup: {e}") from e
 
     backup_filename = f"backup-{backup_name}.db"
     backup_path = data_dir / "backup" / backup_filename if data_dir else None

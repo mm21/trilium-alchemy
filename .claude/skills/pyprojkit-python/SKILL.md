@@ -14,6 +14,11 @@ description: Workflow and conventions for Python development in this project. Us
 - Tested Python versions: 3.12, 3.13, 3.14.
 - Tool configuration is declared in `pyprojconf.py` and synced into `pyproject.toml` by pyprojkit. Fields marked `# pyprojkit-managed` are overwritten on sync: to change them, edit `pyprojconf.py` and run `uv run doit sync` instead.
 - Fields marked `# pyprojkit-tracked` may be edited by hand, but are updated on sync when they fall behind, e.g. the `uv_build` requirement when a newer uv is installed.
+- Content between `<!-- pyprojkit-*-start -->` and `<!-- pyprojkit-*-end -->` markers in `README.md` is overwritten on sync. To change an included section, edit the file named in its start marker and run `uv run doit sync` instead.
+- The project's brief description is set by `ProjectConfig.description` in `pyprojconf.py`. Never edit it between `<!-- pyprojkit-description-start -->` and `<!-- pyprojkit-description-end -->` markers, including those in documentation pages: change it there and run `uv run doit sync` instead.
+- Content between `# pyprojkit-*-start` and `# pyprojkit-*-end` markers in `dodo.py` is overwritten on sync with the tasks enabled in `pyprojconf.py`. Define other tasks outside of the markers, and add them to `__all__` after its end marker. After disabling a tool, run `uv run pyprojkit sync`, as `doit` can't load its task anymore.
+- Content between `# pyprojkit-*-start` and `# pyprojkit-*-end` markers in `doc/conf.py` is overwritten on sync. To change these settings, add to or override them after the end marker.
+- Content between `<!-- pyprojkit-example-start ... -->` and `<!-- pyprojkit-example-end -->` markers in `README.md` and documentation pages is generated from the testcase named in the start marker. Never edit it by hand: edit the testcase and run `uv run doit examples` instead, which also updates images.
 
 ## Conventions
 
@@ -29,3 +34,139 @@ After changing Python code, run the following in order and resolve any failures 
 4. `uv run doit test`: runs the test suite with coverage. Add or update tests under `test/` for any changed behavior.
 
 For changes which may behave differently across Python versions, also run `uv run nox` to test against every pinned version.
+
+## GitHub workflows
+
+Generated in `.github/workflows` from `ProjectConfig.github`; don't edit them by hand. Settings without a dedicated option can be set via `overrides`.
+
+- `pyprojkit-preflight.yml`: runs `uv run doit preflight --check` upon push to `main` and for pull requests. Run the same command locally to reproduce a failure, or without `--check` to fix files in place. It also fails if committed badges are out of date: run `uv run doit badges` after changing tests or coverage.
+- `pyprojkit-release.yml`: makes a release; see below.
+- `pyprojkit-docs.yml`: builds docs and deploys them to GitHub Pages. Triggered by releases; to redeploy without one, run `gh workflow run pyprojkit-docs.yml -f ref=<tag>`.
+
+If jobs need native dependencies, e.g. libraries or command-line tools, list their Debian packages in `GitHubConfig.apt_packages`. For any other setup, add GitHub Actions steps to `GitHubConfig.setup_steps`. Don't override `steps` for these, as that replaces all steps of a job, including those updated along with pyprojkit. Setup steps also run in the release job, with its permission to publish, so pin third-party actions by commit.
+
+## Initial repo setup
+
+One-time setup of the GitHub repository, which requires admin access to it. These change the repository's settings, so only run them when the user asks:
+
+1. Only allow squash merging, so that each pull request becomes one commit whose message is the pull request's title, which must then be a Conventional Commit:
+
+   ```bash
+   gh api -X PATCH repos/mm21/trilium-alchemy \
+     -F allow_squash_merge=true \
+     -F allow_merge_commit=false \
+     -F allow_rebase_merge=false \
+     -f squash_merge_commit_title=PR_TITLE \
+     -f squash_merge_commit_message=PR_BODY
+   ```
+2. Protect the default branch from deletion, force pushes, and merge commits, unless `gh api repos/mm21/trilium-alchemy/rulesets` shows it already is. Don't also require pull requests or status checks: they'd block the release workflow, which pushes directly to the branch.
+
+   ```bash
+   gh api -X POST repos/mm21/trilium-alchemy/rulesets \
+     -f name='Protect default branch' \
+     -f target=branch \
+     -f enforcement=active \
+     -f 'conditions[ref_name][include][]=~DEFAULT_BRANCH' \
+     -F 'conditions[ref_name][exclude][]' \
+     -f 'rules[][type]=deletion' \
+     -f 'rules[][type]=non_fast_forward' \
+     -f 'rules[][type]=required_linear_history'
+   ```
+3. Enable GitHub Pages, deployed by GitHub Actions. If Pages is already enabled, use `-X PUT` instead to change its source:
+
+   ```bash
+   gh api -X POST repos/mm21/trilium-alchemy/pages -f build_type=workflow
+   ```
+4. Ask the user to add a trusted publisher on PyPI, which can't be done from the command line: in the project's publishing settings, or as a pending publisher at <https://pypi.org/manage/account/publishing/> if the project isn't on PyPI yet. Owner: `mm21`, repository: `trilium-alchemy`, workflow: `pyprojkit-release.yml`, environment: leave blank.
+
+## Initial documentation setup
+
+One-time setup of the Sphinx documentation in `doc`, also for migrating existing documentation. Only do this when the user asks:
+
+1. Ensure `pyprojkit[sphinx]` is a development dependency; it's included in `pyprojkit[all]`, but not `pyprojkit[essentials]`.
+2. Lay out `doc/conf.py` as follows, with the markers in these places. Sync inserts the recommended settings between them:
+
+   ```python
+   import tomllib
+   from pathlib import Path
+
+   ROOT_PATH = Path(__file__).resolve().parents[1]
+
+   # -- Project information ---------------------------------------------
+
+   project = "<display name>"
+   copyright = "<year>, <author>"
+   author = "<author>"
+   release = tomllib.loads((ROOT_PATH / "pyproject.toml").read_text())["project"]["version"]
+
+   # -- General configuration -------------------------------------------
+
+   # pyprojkit-general-start
+   # pyprojkit-general-end
+
+   extensions = [
+       # pyprojkit-extensions-start
+       # pyprojkit-extensions-end
+   ]
+
+   myst_enable_extensions = [
+       # pyprojkit-myst-extensions-start
+       # pyprojkit-myst-extensions-end
+   ]
+
+   # pyprojkit-autodoc2-start
+   # pyprojkit-autodoc2-end
+
+   intersphinx_mapping = {
+       "python": ("https://docs.python.org/3", None),
+   }
+
+   # -- Options for HTML output -----------------------------------------
+
+   # pyprojkit-html-start
+   # pyprojkit-html-end
+   ```
+
+   - Read `release` from `pyproject.toml` using `tomllib`, as above, rather than repeating the version. It and `project` must be defined above the `html` markers, which use them.
+   - `intersphinx_mapping` isn't managed by sync. Add an entry for each dependency whose types appear in the API and which publishes Sphinx documentation, so references to them become links.
+   - The `extensions` and `myst-extensions` markers go inside of their lists, and the others at the top level, each on its own line.
+   - Put the project's own extensions after the end marker in the list. To change an inserted setting, assign it again below the respective end marker.
+   - If migrating, remove existing settings which the markers replace, and keep others. `pyprojkit.sphinx` replaces `autodoc2` in `extensions`.
+3. Keep `sphinx_better_fieldlist`, one of the recommended extensions: it renders field lists in existing docstrings, such as "Parameters" and "Raises", as definition lists. Don't rewrite docstrings for it. It requires Python 3.13 or later and isn't installed on older versions, so build documentation using a newer one.
+4. Add `doc/api` to `.gitignore`: it's where autodoc2 generates pages. Link to them from a `toctree`, e.g. `api/trilium_alchemy/trilium_alchemy`.
+5. Run `uv run doit sync` to fill in the markers and install the extension's CSS and JavaScript in `doc/_static/pyprojkit`, and commit the result. The extension adds them to each page by itself, so `doc/conf.py` doesn't need to. Never edit them by hand.
+6. If migrating existing documentation, remove what the extension replaces: a custom autodoc2 renderer, and any CSS or JavaScript in `doc/_static` which is also in `doc/_static/pyprojkit`, along with the `html_css_files`, `html_js_files` or `setup()` code in `doc/conf.py` which adds it. Keep anything specific to the project, and ask the user if unsure.
+7. Run `uv run doit doc` and resolve any warnings, which fail the build.
+
+## Releases
+
+Only make a release when the user explicitly asks for one: published versions can't be reused. Never bump the version in `pyproject.toml`, create release tags, or publish by hand.
+
+The version and release notes are derived from commits since the last `v<major>.<minor>.<patch>` tag, so write commit messages as [Conventional Commits](https://www.conventionalcommits.org), e.g. `feat(cli): add command`, with `!` after the type for breaking changes:
+
+| Commits | 0.x | 1.0 and later |
+| --- | --- | --- |
+| Breaking change | minor | major |
+| `feat` | patch | minor |
+| `fix`, `refactor`, `perf`, `build`, other | patch | patch |
+| Only `chore`, `ci`, `docs`, `style`, `test` | no release | no release |
+
+To leave a commit out of the release notes, end its message with a `Release-Notes: skip` trailer, e.g. `git commit --trailer "Release-Notes: skip"`. Only do so when the user asks. It doesn't affect the version, and breaking changes are always listed.
+
+Release notes credit co-authors from `Co-authored-by` trailers, so keep those of contributors when squashing or rewording commits. AI tools and bots are left out of the notes automatically.
+
+To release from `main`, which must be clean and pushed:
+
+```bash
+uv run doit release --github --dry-run  # show version and notes
+gh workflow run pyprojkit-release.yml  # release
+gh workflow run pyprojkit-release.yml -f bump=minor  # choose major, minor or patch
+gh workflow run pyprojkit-release.yml -f resume=v1.2.3  # finish a release
+gh run watch  # follow progress
+```
+
+To release locally instead, run `uv run doit release --github`, with `--bump` or `--resume` as needed.
+
+- Show the user the dry run's version and notes before releasing.
+- `doit preflight --check` must pass, and is run as part of the release.
+- If a release fails after its tag is pushed, resume it rather than making a new one or deleting the tag. Steps already done are skipped. While the release commit is the latest on the branch, rerunning without any options also resumes it.

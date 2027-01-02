@@ -4,8 +4,9 @@ import importlib.resources
 import inspect
 import os
 from abc import ABC, ABCMeta
+from collections.abc import Iterable
 from types import ModuleType
-from typing import IO, Any, Iterable
+from typing import IO, Any
 
 from ..attribute import BaseAttribute, Label, Relation
 from ..branch import Branch
@@ -256,7 +257,7 @@ class BaseDeclarativeMixin(
         seed or attribute name.
         """
         if cls not in self._sequence_map:
-            self._sequence_map[cls] = dict()
+            self._sequence_map[cls] = {}
 
         if base in self._sequence_map[cls]:
             self._sequence_map[cls][base] += 1
@@ -322,13 +323,13 @@ class BaseDeclarativeMixin(
 
         # validate
         for attr in attributes:
-            assert isinstance(
-                attr, (Label, Relation)
-            ), f"Got unexpected attribute type: {type(attr)}, {attr}"
+            assert isinstance(attr, (Label, Relation)), (
+                f"Got unexpected attribute type: {type(attr)}, {attr}"
+            )
         for branch in children:
-            assert isinstance(
-                branch, Branch
-            ), f"Got unexpected child type: {type(branch)}, {branch}"
+            assert isinstance(branch, Branch), (
+                f"Got unexpected child type: {type(branch)}, {branch}"
+            )
 
         return attributes, children
 
@@ -512,19 +513,18 @@ class BaseDeclarativeNote(Note, BaseDeclarativeMixin):
         # invoke init chain defined on mixin
         attributes, children = self._init_mixin()
 
-        if self.leaf:
-            # leaf note: make sure there are no declarative children
-            # - leaf note means the user maintains children in UI
-            if len(children):
-                raise ValueError(
-                    f"Attempt to declaratively update children of leaf note {self}, {type(self)}: {children}"
-                )
+        # leaf note: make sure there are no declarative children
+        # - leaf note means the user maintains children in UI
+        if self.leaf and len(children):
+            raise ValueError(
+                f"Attempt to declaratively update children of leaf note {self}, {type(self)}: {children}"
+            )
 
         # check if content is set by file
         if self.content_file is not None:
-            assert (
-                self.content_ is None
-            ), f"Attempt to set content from both file {self.content_file} and content_ attribute"
+            assert self.content_ is None, (
+                f"Attempt to set content from both file {self.content_file} and content_ attribute"
+            )
 
             # add originalFilename label if content set from file
             attributes += [
@@ -662,12 +662,7 @@ class BaseDeclarativeNote(Note, BaseDeclarativeMixin):
             basename = content_file[-1]
             module_rel = content_file[:-1]
 
-            try:
-                module.__module__
-            except AttributeError:
-                # have a package
-                pass
-            else:
+            if hasattr(module, "__module__"):
                 # have a module, we want a package
                 del module_path[-1]
 
@@ -679,9 +674,9 @@ class BaseDeclarativeNote(Note, BaseDeclarativeMixin):
             path_folder = os.path.dirname(str(module.__file__))
             content_path = os.path.join(path_folder, self.content_file)
 
-        assert os.path.isfile(
-            content_path
-        ), f"Content file specified by {cls} does not exist: {content_path}"
+        assert os.path.isfile(content_path), (
+            f"Content file specified by {cls} does not exist: {content_path}"
+        )
 
         mode = "r" if is_string(note_type, mime) else "rb"
         return open(content_path, mode)

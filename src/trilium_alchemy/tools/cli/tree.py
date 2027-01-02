@@ -167,11 +167,10 @@ def push(
             ctx=ctx,
         )
 
-    if not note_fqcn and root_note_fqcn:
-        if not tree_context.target_note.note_id == "root":
-            raise CliError(
-                "cannot specify a target note other than root when using root_note_fqcn from config file"
-            )
+    if not note_fqcn and root_note_fqcn and tree_context.target_note.note_id != "root":
+        raise CliError(
+            "cannot specify a target note other than root when using root_note_fqcn from config file"
+        )
 
     if not "." in fqcn:
         raise CliError(
@@ -184,7 +183,7 @@ def push(
         module = importlib.import_module(module_path)
         note_cls = getattr(module, obj_name)
     except (ImportError, AttributeError) as e:
-        raise CliError(f"failed to import '{fqcn}': {e}")
+        raise CliError(f"failed to import '{fqcn}': {e}") from e
 
     if not issubclass(note_cls, BaseDeclarativeNote):
         raise CliError(

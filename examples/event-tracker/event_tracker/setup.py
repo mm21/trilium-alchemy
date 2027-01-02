@@ -154,7 +154,7 @@ def setup_notes(session: Session, console: Console):
     aragorn = Person.new_instance(title="Aragorn", parents=fellowship)
     legolas = Person.new_instance(title="Legolas", parents=fellowship)
     gimli = Person.new_instance(title="Gimli", parents=fellowship)
-    boromir = Person.new_instance(title="Boromir", parents=fellowship)
+    Person.new_instance(title="Boromir", parents=fellowship)
 
     # Gandalf and Aragorn have a lot of names, so add them more concisely
 

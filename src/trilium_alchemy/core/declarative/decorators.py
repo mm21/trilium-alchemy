@@ -4,8 +4,9 @@ Decorators to add attributes and children declaratively.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import wraps
-from typing import Callable, Literal, overload
+from typing import Literal, overload
 
 from ..attribute import BaseAttribute
 from ..branch.branch import Branch
@@ -82,10 +83,7 @@ def label[MixinT: BaseDeclarativeMixin](
             self.create_declarative_label(name, value=value, inheritable=inheritable)
         )
 
-    if value == "":
-        label_doc = f"{name}"
-    else:
-        label_doc = f"{name}={value}"
+    label_doc = f"{name}" if value == "" else f"{name}={value}"
 
     return _patch_init_decl(init, doc=f"- `#{label_doc}`")
 
@@ -131,9 +129,9 @@ def relation[MixinT: BaseDeclarativeMixin](
         children: list[Branch],
     ):
         _ = children
-        assert (
-            target_cls._is_singleton()
-        ), f"Relation target {target_cls} must have a deterministic id by setting a note_id, note_id_seed, or singleton = True"
+        assert target_cls._is_singleton(), (
+            f"Relation target {target_cls} must have a deterministic id by setting a note_id, note_id_seed, or singleton = True"
+        )
 
         # instantiate target first
         target: BaseDeclarativeNote = target_cls(session=self._session)
@@ -293,7 +291,7 @@ def relation_def[MixinT: BaseDeclarativeMixin](
 
 
 def children[MixinT: BaseDeclarativeMixin](
-    *children: type[BaseDeclarativeNote] | tuple[type[BaseDeclarativeNote], str]
+    *children: type[BaseDeclarativeNote] | tuple[type[BaseDeclarativeNote], str],
 ) -> Callable[[type[MixinT]], type[MixinT]]:
     """
     Add {obj}`BaseDeclarativeNote` subclasses as children, implicitly creating a
@@ -335,9 +333,9 @@ def children[MixinT: BaseDeclarativeMixin](
             else:
                 child_cls, prefix = child, ""
 
-            assert issubclass(
-                child_cls, BaseDeclarativeNote
-            ), f"Unexpected child type, must subclass BaseDeclarativeNote: {type(child_cls)}, {child_cls}"
+            assert issubclass(child_cls, BaseDeclarativeNote), (
+                f"Unexpected child type, must subclass BaseDeclarativeNote: {type(child_cls)}, {child_cls}"
+            )
             children_.append(self.create_declarative_child(child_cls, prefix=prefix))
 
     return _patch_init_decl(init)

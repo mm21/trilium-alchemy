@@ -1,4 +1,5 @@
-from typing import Sequence, cast
+from collections.abc import Sequence
+from typing import cast
 
 from pytest import fixture, mark, raises
 
@@ -381,7 +382,7 @@ def test_instance(request, session: Session):
     template = cast(Relation, inst.attributes.owned[0])
 
     assert template.name == "template"
-    assert template.target.note_id == id_hash(f"TemplateTest")
+    assert template.target.note_id == id_hash("TemplateTest")
     assert template.target is TemplateTest(session=session)
 
     inst.flush()

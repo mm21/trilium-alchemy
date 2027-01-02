@@ -13,7 +13,6 @@ __submodules__ = [
     "exceptions",
     "entity",
 ]
-__canonical_children__ = __submodules__
 
 # isort: off
 # <AUTOGEN_INIT>

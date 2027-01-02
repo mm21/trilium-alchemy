@@ -4,9 +4,8 @@ import os
 import re
 import subprocess
 import sys
-import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import pytest
 from pytest import FixtureRequest, skip
@@ -25,6 +24,7 @@ from ..conftest import (
     compare_folders,
     create_label,
 )
+from ..server import wait_initialized
 from .fs_utils import NOTE_1_ID, TREE_DUMP_PATH, create_note_1, teardown_note_1
 
 DIVIDER = "=" * 40
@@ -619,7 +619,7 @@ def test_note_sync_template(request: FixtureRequest, session: Session, note: Not
         if same:
             assert len(instance.children) == len(template.children)
             for instance_child, template_child in zip(
-                iter(instance.children), iter(template.children)
+                iter(instance.children), iter(template.children), strict=False
             ):
                 assert instance_child.title == template_child.title
         else:
@@ -805,7 +805,7 @@ def _restart_trilium(callable: Callable[[], None]):
     subprocess.check_call(["docker", "compose", "up", "-d"])
 
     # wait for trilium to startup
-    time.sleep(5)
+    wait_initialized(HOST)
 
 
 def _run(
