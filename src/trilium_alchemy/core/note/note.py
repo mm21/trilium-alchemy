@@ -946,11 +946,22 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
     def invalidate(self):
         """
         Discard cached contents and user-provided data for this note, including pending
-        removal of attributes, attachments, and parent/child branches.
+        addition and removal of attributes, attachments, and parent/child branches.
 
         Upon next access, data will be fetched from Trilium.
+
+        A child which was added but not yet created in Trilium is kept, but needs to be
+        placed in the tree hierarchy again before `Session.flush()` is invoked.
         """
         removed_branches = self._get_removed_branches()
+
+        # remove an added branch from the note at its other end too; do this first since
+        # its parent and child can't be accessed once invalidated
+        for branch in self._get_added_branches():
+            if branch.parent is self:
+                branch.child.branches.parents._forget(branch)
+            else:
+                branch.parent.branches.children._forget(branch)
 
         for entity in self._get_removed_attributes() | removed_branches:
             entity.invalidate()
@@ -965,11 +976,31 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
 
     def _refresh_flushed(self):
         """
-        Refresh after a flush, keeping any pending removals since they may not have been
-        part of it.
+        Refresh after a flush, keeping any pending changes to branches and removals of
+        attributes, since they may not have been part of it.
         """
-        super().invalidate()
+        added_branches = self._get_added_branches()
+
+        for entity in self._associated_entities:
+            if not (isinstance(entity, Branch) and entity._is_dirty):
+                entity.invalidate()
+
+        # the note itself was just flushed
+        self._model.teardown()
         self._model.setup()
+
+        for branch in sorted(added_branches, key=lambda b: b._position):
+            if branch.parent is self:
+                self.branches.children._restore(branch)
+                self.branches.children._set_positions()
+            else:
+                self.branches.parents._restore(branch)
+
+    def _get_added_branches(self) -> set[Branch]:
+        """
+        Get parent and child branches which were added, but not yet created in Trilium.
+        """
+        return {branch for branch in self.branches if branch._is_create}
 
     def _get_removed_branches(self) -> set[Branch]:
         """
