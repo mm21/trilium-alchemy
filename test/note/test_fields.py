@@ -70,6 +70,22 @@ def test_content_type(session: Session):
         text._content._setattr("text")
 
 
+def test_new_binary(session: Session, note: Note):
+    """
+    New binary note has empty binary content, even though its type is set after
+    creation.
+    """
+    child = Note(title="Child", parents=note, session=session)
+    child.note_type = "file"
+    child.mime = "application/octet-stream"
+    assert child.content == b""
+    assert child.content_bin == b""
+
+    session.flush()
+    child.invalidate()
+    assert child.content_bin == b""
+
+
 def test_export_exists(note: Note, tmp_path: Path):
     dest = tmp_path / "export.zip"
     dest.write_text("existing")
