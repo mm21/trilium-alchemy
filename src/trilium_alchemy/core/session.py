@@ -612,7 +612,7 @@ class Session(BaseSession["BaseEntity"]):
         # refresh notes
         for note in refresh_notes:
             if note._model.exists:
-                note.refresh()
+                note._refresh_flushed()
 
     def _get_summary(self, entities: Iterable[BaseEntity] | None = None) -> str:
         return flush.get_summary(entities if entities is not None else self.dirty_set)

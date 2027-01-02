@@ -906,7 +906,7 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         assert response_model.note is not None
 
         # refresh note since now it has another child
-        self.refresh()
+        self._refresh_flushed()
 
         # create imported note using response_model
         imported_note = Note._from_model(response_model.note, session=self.session)
@@ -942,6 +942,56 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         flush_set.add(self)
 
         self._session.flush(flush_set)
+
+    def invalidate(self):
+        """
+        Discard cached contents and user-provided data for this note, including pending
+        removal of attributes, attachments, and parent/child branches.
+
+        Upon next access, data will be fetched from Trilium.
+        """
+        removed_branches = self._get_removed_branches()
+
+        for entity in self._get_removed_attributes() | removed_branches:
+            entity.invalidate()
+
+        super().invalidate()
+
+        # a removed branch is no longer in its parent's children, so add it back if the
+        # parent isn't this note, which gets them from Trilium
+        for branch in removed_branches:
+            if branch.parent is not self:
+                branch.parent.branches.children._restore(branch)
+
+    def _refresh_flushed(self):
+        """
+        Refresh after a flush, keeping any pending removals since they may not have been
+        part of it.
+        """
+        super().invalidate()
+        self._model.setup()
+
+    def _get_removed_branches(self) -> set[Branch]:
+        """
+        Get parent and child branches which were removed, but not yet deleted in
+        Trilium.
+
+        Doesn't include those of parents/children which are to be deleted themselves, or
+        which were never created.
+        """
+
+        def is_removed(branch: Branch) -> bool:
+            if not branch._is_delete or not branch._model.exists:
+                return False
+            if branch.parent is self:
+                return not branch.child._is_delete
+            return branch.child is self and not branch.parent._is_delete
+
+        return {
+            entity
+            for entity in self._session.dirty_set
+            if isinstance(entity, Branch) and is_removed(entity)
+        }
 
     def _get_removed_attributes(self) -> set[BaseAttribute]:
         """
