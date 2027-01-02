@@ -976,17 +976,36 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
 
     def _refresh_flushed(self):
         """
-        Refresh after a flush, keeping any pending changes to branches and removals of
-        attributes, since they may not have been part of it.
+        Refresh after a flush, keeping any pending changes to attributes, attachments,
+        and branches since they may not have been part of it.
         """
         added_branches = self._get_added_branches()
 
+        # if there are pending changes to owned attributes or attachments, keep the
+        # whole list rather than getting it from Trilium
+        kept_types = tuple(
+            cls
+            for cls in (BaseAttribute, Attachment)
+            if any(
+                isinstance(e, cls) and e._note is self for e in self._session.dirty_set
+            )
+        )
+        kept_lists = [
+            (entity_list, vars(entity_list).copy())
+            for entity_list in (self._attributes._owned, self._attachments)
+            if issubclass(entity_list._child_cls, kept_types)
+        ]
+
         for entity in self._associated_entities:
-            if not (isinstance(entity, Branch) and entity._is_dirty):
+            if not isinstance(entity, kept_types) and not (
+                isinstance(entity, Branch) and entity._is_dirty
+            ):
                 entity.invalidate()
 
         # the note itself was just flushed
         self._model.teardown()
+        for entity_list, state in kept_lists:
+            vars(entity_list).update(state)
         self._model.setup()
 
         for branch in sorted(added_branches, key=lambda b: b._position):
