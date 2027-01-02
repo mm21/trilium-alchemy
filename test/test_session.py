@@ -1,6 +1,7 @@
 import datetime
+import logging
 
-from pytest import mark
+from pytest import LogCaptureFixture, mark
 
 from trilium_alchemy import *
 from trilium_alchemy.core.attribute import BaseAttribute
@@ -280,3 +281,27 @@ def test_repr(session: Session, note: Note):
     session.flush()
 
     assert "notes=2 (0 dirty), attributes=1 (0 dirty)" in str(session)
+
+
+def test_search_debug(session: Session, note: Note, caplog: LogCaptureFixture):
+    """
+    Debug info from search is logged.
+    """
+    with caplog.at_level(logging.DEBUG, logger="trilium_alchemy"):
+        results = session.search(f"note.noteId='{note.note_id}'", debug=True)
+
+    assert results == [note]
+    assert "Got search debug: " in caplog.text
+
+
+def test_logout_dirty(caplog: LogCaptureFixture):
+    """
+    Warn if there are changes which can't be flushed after logging out.
+    """
+    session = Session(HOST, password=PASSWORD, default=False)
+    _ = Note(title="Never created", session=session)
+    dirty_count = session.dirty_count
+    assert dirty_count > 0
+
+    session.logout()
+    assert f"Logging out with {dirty_count} dirty entities" in caplog.text

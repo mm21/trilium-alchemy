@@ -2,14 +2,18 @@
 Test filesystem dump/load functionality.
 """
 
+import logging
+import shutil
 from pathlib import Path
 
-from pytest import FixtureRequest
+from pytest import FixtureRequest, LogCaptureFixture, raises
 
 from trilium_alchemy import *
+from trilium_alchemy.tools.fs.meta import META_FILENAME
 from trilium_alchemy.tools.fs.note import dump_note, load_note
 from trilium_alchemy.tools.fs.tree import (
     DumpStats,
+    _find_note_dirs,
     _map_note_dir,
     dump_tree,
     load_tree,
@@ -186,6 +190,19 @@ def test_dump_tree(
     teardown_note_1(request, session)
 
 
+def test_prune_all(note: Note, tmp_path: Path):
+    """
+    Prefix folders are pruned along with the last note in them, but not the destination.
+    """
+    dump_tree(tmp_path, [note])
+    assert len(list(tmp_path.iterdir())) == 1
+
+    stats = dump_tree(tmp_path, [])
+    assert stats.prune_count == 1
+    assert tmp_path.is_dir()
+    assert list(tmp_path.iterdir()) == []
+
+
 def test_load_tree(request: FixtureRequest, session: Session, note: Note):
     """
     Load note hierarchy from folder.
@@ -200,3 +217,112 @@ def test_load_tree(request: FixtureRequest, session: Session, note: Note):
     assert note.children[0] is note_1
 
     teardown_note_1(request, session)
+
+
+def test_dump_note_unexpected(note: Note, tmp_path: Path):
+    """
+    Don't dump to a folder with unrelated files.
+    """
+    (tmp_path / "other.txt").write_text("")
+    with raises(Exception, match="Unexpected files in export destination"):
+        dump_note(tmp_path, note)
+    assert [p.name for p in tmp_path.iterdir()] == ["other.txt"]
+
+
+def test_dump_note_dry_run(note: Note, tmp_path: Path, caplog: LogCaptureFixture):
+    """
+    Dry run logs each change without making it.
+    """
+    obsolete = tmp_path / "content.bin"
+    obsolete.write_bytes(b"")
+
+    with caplog.at_level(logging.INFO, logger="trilium_alchemy"):
+        assert dump_note(tmp_path, note, dry_run=True)
+
+    assert "Would write metadata" in caplog.text
+    assert "Would write content" in caplog.text
+    assert f"Would delete obsolete content file for {note.repr(brief=True)}" in (
+        caplog.text
+    )
+    assert list(tmp_path.iterdir()) == [obsolete]
+
+
+def test_binary(session: Session, note: Note, tmp_path: Path):
+    """
+    Dump and load a note with binary content, including repeated attribute names.
+    """
+    content = bytes(range(256))
+    child = Note(
+        title="Binary",
+        note_type="file",
+        mime="application/octet-stream",
+        content=content,
+        parents=note,
+        session=session,
+    )
+    child.labels.append_value("label1", "value1")
+    child.labels.append_value("label1", "value2")
+    session.flush()
+    labels = list(child.labels.owned)
+
+    dump_note(tmp_path, child)
+    assert (tmp_path / "content.bin").read_bytes() == content
+
+    child.content = b"changed"
+    child.labels.owned[1].value = "changed"
+    session.flush()
+
+    # existing labels are updated, in order
+    assert load_note(tmp_path, session) is child
+    assert child.content == content
+    assert list(child.labels.owned) == labels
+    assert child.labels.get_values("label1") == ["value1", "value2"]
+
+
+def test_load_tree_errors(
+    request: FixtureRequest, session: Session, note: Note, tmp_path: Path
+):
+    with raises(ValidationError, match="does not contain any notes"):
+        load_tree(tmp_path, session)
+
+    # notes without a parent
+    with raises(ValidationError, match="as it has no parents"):
+        load_tree(TREE_DUMP_PATH, session)
+    session._cache.dirty_set.clear()
+
+    # placing a note under itself
+    dump_tree(tmp_path, [note])
+    with raises(ValidationError, match="would create a cycle"):
+        load_tree(tmp_path, session, parent_note=note)
+
+
+def test_find_note_dirs(tmp_path: Path, caplog: LogCaptureFixture):
+    """
+    Warn about unexpected contents of a dump and ignore them.
+    """
+    shutil.copytree(TREE_DUMP_PATH, tmp_path, dirs_exist_ok=True)
+    note_dirs = set(_find_note_dirs(tmp_path))
+    assert len(note_dirs) == 2
+    assert not caplog.records
+
+    # not the length of a prefix
+    bad_prefix = tmp_path / "abc"
+
+    # valid prefixes, but not valid note folders
+    bad_suffix = tmp_path / "ab" / "cd" / "ef"
+    no_meta = tmp_path / "ab" / "cd" / ("0" * 28)
+    no_content = tmp_path / "ab" / "cd" / ("1" * 28)
+
+    for path in (bad_prefix, bad_suffix, no_meta, no_content):
+        path.mkdir(parents=True)
+    (no_content / META_FILENAME).write_text("")
+
+    assert set(_find_note_dirs(tmp_path)) == note_dirs
+
+    messages = {record.getMessage() for record in caplog.records}
+    assert messages == {
+        f"Unexpected folder: '{bad_prefix}'",
+        f"Unexpected folder: '{bad_suffix}'",
+        f"Note folder '{no_meta}' does not contain metadata file",
+        f"Note folder '{no_content}' contains ambiguous or missing content file: set()",
+    }
