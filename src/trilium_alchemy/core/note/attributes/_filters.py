@@ -192,23 +192,72 @@ class BaseOwnedFilteredAttributes[AttributeT: BaseAttribute](
     def __setitem__(
         self, index: int | slice, value: AttributeT | Iterable[AttributeT]
     ) -> None:
-        owned = self._note_getter.attributes.owned
         if isinstance(index, slice):
             assert not isinstance(value, BaseAttribute)
-            owned[index] = value
+            self._replace(index, list(value))
         else:
             assert isinstance(value, BaseAttribute)
-            owned[index] = value
+            self._replace(index, [value])
 
     @overload
     def __delitem__(self, index: int) -> None: ...
     @overload
     def __delitem__(self, index: slice) -> None: ...
     def __delitem__(self, index: int | slice) -> None:
-        del self._note_getter.attributes.owned[index]
+        self._replace(index, [], delete=True)
 
     def insert(self, index: int, value: AttributeT) -> None:
-        self._note_getter.attributes.owned.insert(index, value)
+        self._replace(slice(index, index), [value])
+
+    def reverse(self) -> None:
+        # replace all at once since an attribute can't be in the list twice, as it would
+        # be temporarily when swapping one by one
+        self[:] = self[::-1]
+
+    def _replace(
+        self, index: int | slice, values: list[AttributeT], *, delete: bool = False
+    ) -> None:
+        """
+        Replace attributes at index in this filtered list, keeping the other owned
+        attributes in place.
+
+        Each value takes the place of the attribute it replaces. Any additional values
+        go after the last replaced attribute or, if there's none, before the attribute
+        currently at the index.
+        """
+        owned = self._note_getter.attributes.owned
+
+        # indexes into owned attributes of the ones in this filtered list
+        indexes = [i for i, a in enumerate(owned) if isinstance(a, self._filter_cls)]
+
+        if isinstance(index, slice):
+            replaced = indexes[index]
+            extended = index.step not in {None, 1}
+            if extended and not delete and len(values) != len(replaced):
+                raise ValueError(
+                    f"attempt to assign sequence of size {len(values)} to extended "
+                    f"slice of size {len(replaced)}"
+                )
+        else:
+            replaced = [indexes[index]]
+
+        # map each owned attribute to the attributes to put in its place, with an
+        # additional item for the end of the list
+        new_attrs: list[list[BaseAttribute]] = [[a] for a in owned] + [[]]
+
+        for i, owned_index in enumerate(replaced):
+            new_attrs[owned_index] = list(values[i : i + 1])
+
+        if extra := values[len(replaced) :]:
+            if replaced:
+                new_attrs[replaced[-1]] += extra
+            else:
+                assert isinstance(index, slice)
+                start = index.indices(len(indexes))[0]
+                owned_index = indexes[start] if start < len(indexes) else len(owned)
+                new_attrs[owned_index][:0] = extra
+
+        owned[:] = itertools.chain.from_iterable(new_attrs)
 
 
 class BaseInheritedFilteredAttributes[AttributeT: BaseAttribute](
