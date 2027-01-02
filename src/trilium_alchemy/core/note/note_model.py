@@ -105,9 +105,13 @@ class NoteDriver(BaseDriver[EtapiNoteModel]):
 
         self.session.api.delete_note_by_id(self.note.note_id)
 
-        # mark attributes and child branches as clean since they're deleted along with
-        # the note; the sorter still passes them out later, where they're skipped
-        for attr in self.note.attributes.owned:
+        # mark attributes (including removed ones) and child branches as clean since
+        # they're deleted along with the note; the sorter still passes them out later,
+        # where they're skipped
+        for attr in {
+            *self.note.attributes.owned,
+            *self.note._get_removed_attributes(),
+        }:
             if attr._is_dirty:
                 attr._set_clean()
 

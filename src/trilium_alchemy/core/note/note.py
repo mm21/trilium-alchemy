@@ -923,10 +923,17 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
 
     def flush(self):
         """
-        Flush note along with its owned attributes.
+        Flush note along with its owned attributes, including deletion of those which
+        were removed from it, and any attachments which were accessed or changed.
+
+        Changes this note's attributes depend on are flushed as well, such as those to
+        its child branches.
         """
         # collect set of entities
-        flush_set: set[BaseEntity] = set(self.attributes.owned)
+        flush_set: set[BaseEntity] = {
+            *self.attributes.owned,
+            *self._get_removed_attributes(),
+        }
 
         # include attachments (current and pending-delete) only if already
         # materialized, to avoid fetching them from the server on every flush
@@ -935,6 +942,19 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         flush_set.add(self)
 
         self._session.flush(flush_set)
+
+    def _get_removed_attributes(self) -> set[BaseAttribute]:
+        """
+        Get attributes which were removed from this note, but not yet deleted in
+        Trilium.
+        """
+        return {
+            entity
+            for entity in self._session.dirty_set
+            if isinstance(entity, BaseAttribute)
+            and entity._is_delete
+            and entity._note is self
+        }
 
     @classmethod
     def _get_note_id(cls, note_id: str | None) -> tuple[str | None, str | None]:
