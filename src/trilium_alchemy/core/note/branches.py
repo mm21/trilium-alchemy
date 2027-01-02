@@ -102,6 +102,18 @@ class ParentBranches(BaseEntitySet[Branch], BranchLookupMixin):
         for branch_id in model.parent_branch_ids:
             self._entity_set.add(Branch._from_id(branch_id, session=self._note.session))
 
+    def _restore(self, branch: Branch):
+        """
+        Add back a branch which is still to be created.
+        """
+        self._norm_entity_set.add(branch)
+
+    def _forget(self, branch: Branch):
+        """
+        Remove a branch for which addition was discarded, without deleting it.
+        """
+        self._norm_entity_set.discard(branch)
+
     def _bind_entity(self, parent_branch: Branch):
         """
         When adding a new parent branch, also add to parent's child branches.
@@ -159,6 +171,13 @@ class ChildBranches(BaseEntityList[Branch], BranchLookupMixin):
         if branch not in self._norm_entity_list:
             self._norm_entity_list.append(branch)
             self._norm_entity_list.sort(key=lambda b: b._position)
+
+    def _forget(self, branch: Branch):
+        """
+        Remove a branch for which addition was discarded, without deleting it.
+        """
+        if branch in self._norm_entity_list:
+            self._norm_entity_list.remove(branch)
 
     def _normalize(self, child: Note | tuple[Note, str]) -> Branch:
         from .note import Note

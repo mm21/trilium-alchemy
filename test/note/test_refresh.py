@@ -5,9 +5,10 @@ Test discarding of pending changes upon refreshing a note.
 from collections.abc import Callable
 from pathlib import Path
 
-from pytest import fixture, mark
+from pytest import fixture, mark, raises
 
 from trilium_alchemy import *
+from trilium_alchemy.core.exceptions import ValidationError
 
 from ..conftest import create_session
 
@@ -178,3 +179,93 @@ def test_import(session: Session, note: Note, child_notes: list[Note], tmp_path:
     session.flush()
     note.refresh()
     assert list(note.children) == [*child_notes[:-1], imported]
+
+
+@mark.parametrize("method", ["refresh", "invalidate"])
+def test_added_new(session: Session, note: Note, child_notes: list[Note], method: str):
+    """
+    A new child isn't discarded along with its branch, but needs another parent.
+    """
+    child = Note(title="New", session=session)
+    child += Label("label1", session=session)
+    note += child
+
+    getattr(note, method)()
+    assert list(note.children) == child_notes
+    assert len(child.parents) == 0
+    assert child.state is State.CREATE
+
+    with raises(ValidationError, match="Note has no parents"):
+        session.flush()
+
+    # can be added again, including to the same parent
+    note += child
+    session.flush()
+    note.refresh()
+    assert list(note.children) == [*child_notes, child]
+    assert child.labels.get_value("label1") == ""
+
+
+@mark.parametrize("method", ["refresh", "invalidate"])
+@mark.parametrize("from_child", [False, True])
+def test_added_clone(
+    session: Session,
+    note: Note,
+    child_notes: list[Note],
+    method: str,
+    from_child: bool,
+):
+    """
+    Neither note has the discarded branch, whichever is refreshed.
+    """
+    parent, child, _ = child_notes
+    if from_child:
+        child.parents.add(parent)
+    else:
+        parent.children.append(child)
+    branch = child.branches.lookup_branch(parent)
+    assert branch
+
+    getattr(child if from_child else parent, method)()
+
+    # check directly for the branch since the order of parents isn't deterministic
+    assert branch not in child.branches.parents
+    assert branch not in parent.branches.children
+    assert set(child.parents) == {note}
+    assert len(parent.children) == 0
+    check_unchanged(session, note, child_notes)
+
+    # can be added again
+    parent += child
+    session.flush()
+    child.refresh()
+    assert set(child.parents) == {note, parent}
+
+
+def test_import_added(
+    session: Session, note: Note, child_notes: list[Note], tmp_path: Path
+):
+    """
+    Importing doesn't discard changes to parents and children which weren't flushed.
+    """
+    zip_path = tmp_path / "child.zip"
+    child_notes[2].export_zip(zip_path)
+
+    parent, clone, other = child_notes
+    existing = Note(title="Existing", parents=parent, session=session)
+    session.flush()
+
+    parent.branches.children[0].prefix = "prefix"
+    new = Note(title="New", session=session)
+    parent.children = [new, existing, clone]
+    parent.parents.add(other)
+    imported = parent.import_zip(zip_path)
+
+    session.flush()
+    parent.refresh()
+    assert set(parent.children) == {new, existing, clone, imported}
+    assert [c for c in parent.children if c is not imported] == [new, existing, clone]
+    branch = parent.branches.children.lookup_branch(existing)
+    assert branch and branch.prefix == "prefix"
+    assert set(parent.parents) == {note, other}
+    assert session.dirty_count == 0
