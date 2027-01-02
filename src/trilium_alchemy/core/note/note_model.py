@@ -100,21 +100,20 @@ class NoteDriver(BaseDriver[EtapiNoteModel]):
         return new_model
 
     def flush_delete(self, sorter: TopologicalSorter):
+        _ = sorter
         assert self.note.note_id
 
         self.session.api.delete_note_by_id(self.note.note_id)
 
-        # mark attributes as clean
+        # mark attributes and child branches as clean since they're deleted along with
+        # the note; the sorter still passes them out later, where they're skipped
         for attr in self.note.attributes.owned:
             if attr._is_dirty:
                 attr._set_clean()
-                sorter.done(attr)
 
-        # mark child branches as clean
         for branch in self.note.branches.children:
             if branch._is_dirty:
                 branch._set_clean()
-                sorter.done(branch)
 
 
 class NoteModel(BaseEntityModel):

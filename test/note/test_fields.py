@@ -79,6 +79,27 @@ def test_export_exists(note: Note, tmp_path: Path):
     assert dest.read_text() == "existing"
 
 
+def test_delete_dirty(session: Session, note: Note):
+    """
+    Delete a note with changes to its attributes and children.
+    """
+    child = Note(title="Child", session=session)
+    note += [Label("label1", "value1", session=session), child]
+    session.flush()
+    note_id = child.note_id
+    assert note_id
+
+    child += [
+        Label("label2", session=session),
+        Note(title="Grandchild", session=session),
+    ]
+    child.delete()
+    session.flush()
+
+    assert session.dirty_count == 0
+    assert not Note._exists(session, note_id)
+
+
 def test_id_hash_legacy():
     # first 128 bits of SHA-256 encoded as base64, e.g.:
     # printf seed | openssl dgst -sha256 -binary | head -c 16 | base64
