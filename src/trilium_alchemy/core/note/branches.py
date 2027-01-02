@@ -409,6 +409,9 @@ class ChildNotes(NoteExtension, MutableSequence, NoteLookupMixin):
     def insert(self, index: int, value: Note):
         self._note.branches.children.insert(index, self._normalize_branch(value))
 
+    def reverse(self):
+        self._note.branches.children.reverse()
+
     def _setattr(self, obj: Sequence[Note]):
         self._note.branches.children = [self._normalize_branch(n) for n in obj]
 
