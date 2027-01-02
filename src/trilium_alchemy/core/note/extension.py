@@ -195,7 +195,7 @@ class BaseEntityList[EntityT: OrderedEntity](
         v: Iterable[EntityT]
 
         if isinstance(i, int):
-            s = slice(i, i + 1)
+            s = self._get_slice(i)
             v = [validate(value, self._child_cls)]
         else:
             assert isinstance(value, Iterable)
@@ -217,7 +217,7 @@ class BaseEntityList[EntityT: OrderedEntity](
     def __delitem__(self, i: slice): ...
 
     def __delitem__(self, i: int | slice):
-        s = i if isinstance(i, slice) else slice(i, i + 1)
+        s = i if isinstance(i, slice) else self._get_slice(i)
 
         del_entities = self._norm_entity_list[s]
         del self._norm_entity_list[s]
@@ -236,6 +236,20 @@ class BaseEntityList[EntityT: OrderedEntity](
         self._bind_entity(value)
         self._set_positions()
         self._validate()
+
+    def reverse(self):
+        # replace all at once since an entity can't be in the list twice, as it would be
+        # temporarily when swapping one by one
+        self[:] = self[::-1]
+
+    def _get_slice(self, i: int) -> slice:
+        """
+        Get slice containing only the entity at this index, which may be negative.
+
+        :raises IndexError: If index is out of range
+        """
+        index = range(len(self))[i]
+        return slice(index, index + 1)
 
     @property
     def _norm_entity_list(self) -> list[EntityT]:
