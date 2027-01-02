@@ -151,6 +151,15 @@ class ChildBranches(BaseEntityList[Branch], BranchLookupMixin):
         if child_branch not in child_branch.child.branches.parents:
             child_branch.child.branches.parents.add(child_branch)
 
+    def _restore(self, branch: Branch):
+        """
+        Add back a branch for which removal was discarded, without changing any
+        positions.
+        """
+        if branch not in self._norm_entity_list:
+            self._norm_entity_list.append(branch)
+            self._norm_entity_list.sort(key=lambda b: b._position)
+
     def _normalize(self, child: Note | tuple[Note, str]) -> Branch:
         from .note import Note
 
