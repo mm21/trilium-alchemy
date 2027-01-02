@@ -74,13 +74,6 @@ class ParentBranches(BaseEntitySet[Branch], BranchLookupMixin):
     _child_cls = Branch
     _owner_field = "_child"
 
-    def __contains__(self, obj: object) -> bool:
-        """
-        Implement helper: note1 in note2.branches.parents
-        """
-        assert self._entity_set is not None
-        return obj in self._entity_set
-
     @overload
     def __getitem__(self, i: int) -> Branch: ...
 
@@ -119,30 +112,6 @@ class ParentBranches(BaseEntitySet[Branch], BranchLookupMixin):
 
         if parent_branch not in parent_branch.parent.branches.children:
             parent_branch.parent.branches.children.append(parent_branch)
-
-    def _normalize(self, parent: Note | tuple[Note, str]) -> Branch:
-        from .note import Note
-
-        parent_, prefix = normalize_tuple(parent)
-
-        assert isinstance(parent_, Note), (
-            f"Unexpected type added to ParentBranches: {type(parent_)}"
-        )
-
-        if parent_ in self._note.parents:
-            # already in parents
-            branch_obj = self._note.branches.parents.lookup_branch(parent_)
-            assert branch_obj
-        else:
-            # create a new branch
-            branch_obj = Branch(
-                parent=parent_, child=self._note, session=self._note.session
-            )
-
-        if prefix is not None:
-            branch_obj.prefix = prefix
-
-        return branch_obj
 
 
 class ChildBranches(BaseEntityList[Branch], BranchLookupMixin):

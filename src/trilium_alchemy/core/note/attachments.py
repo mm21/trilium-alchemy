@@ -83,10 +83,6 @@ class AttachmentDriver(BaseDriver[EtapiAttachmentModel]):
 
 class AttachmentModel(BaseEntityModel):
     @property
-    def etapi_model(self) -> type[EtapiAttachmentModel]:
-        return EtapiAttachmentModel
-
-    @property
     def driver_cls(self) -> type[AttachmentDriver]:
         return AttachmentDriver
 

@@ -119,10 +119,6 @@ class NoteDriver(BaseDriver[EtapiNoteModel]):
 
 class NoteModel(BaseEntityModel):
     @property
-    def etapi_model(self) -> type[EtapiNoteModel]:
-        return EtapiNoteModel
-
-    @property
     def driver_cls(self) -> type[NoteDriver]:
         return NoteDriver
 

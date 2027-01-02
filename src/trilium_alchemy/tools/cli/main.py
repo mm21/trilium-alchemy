@@ -186,7 +186,3 @@ class RootContext:
         except Exception as e:
             # would have already logged error
             raise Exit(code=1) from e
-
-
-if __name__ == "__main__":
-    app()
