@@ -1,55 +1,60 @@
-# Configuration file for the Sphinx documentation builder.
-#
-# For the full list of built-in configuration values, see the documentation:
-# https://www.sphinx-doc.org/en/master/usage/configuration.html
+"""
+Configuration file for the Sphinx documentation builder.
 
-# -- Project information -------------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#project-information
+See: https://www.sphinx-doc.org/en/master/usage/configuration.html
+"""
 
+import importlib
 import os
 import shutil
-import sys
 import tomllib
 from pathlib import Path
 
-sys.path.append(".")
-import util
+from autodoc2.sphinx.utils import get_database
+from sphinx.application import Sphinx
+
+ROOT_PATH = Path(__file__).resolve().parents[1]
+
+PLANTUML_JAR = "plantuml-mit-1.2026.6.jar"
+
+# -- Project information -------------------------------------------------------
 
 project = "TriliumAlchemy"
 copyright = "2023-2024, mm21"
 author = "mm21"
-
-with open(Path(os.path.abspath(__file__)).parent.parent / "pyproject.toml", "rb") as fh:
-    release = tomllib.load(fh)["project"]["version"]
-
-package = "trilium_alchemy"
-env = util.Env(package)
-
-PLANTUML_JAR = "plantuml-mit-1.2026.6.jar"
+release = tomllib.loads((ROOT_PATH / "pyproject.toml").read_text())["project"][
+    "version"
+]
 
 # -- General configuration -----------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#general-configuration
+
+# pyprojkit-general-start
+default_role = "any"
+toc_object_entries_show_parents = "hide"
+# pyprojkit-general-end
 
 keep_warnings = True
 
-default_role = "any"
-
 extensions = [
+    # pyprojkit-extensions-start
     "myst_parser",
-    "autodoc2",
+    "pyprojkit.sphinx",
     "sphinx.ext.githubpages",
     "sphinx.ext.intersphinx",
-    "sphinx.ext.todo",
     "sphinx_better_fieldlist",
     "sphinx_copybutton",
+    # pyprojkit-extensions-end
+    "sphinx.ext.todo",
     "sphinxcontrib.plantuml",
     "sphinxcontrib.typer",
 ]
 
 myst_enable_extensions = [
+    # pyprojkit-myst-extensions-start
+    "attrs_inline",
     "colon_fence",
     "fieldlist",
-    "attrs_inline",
+    # pyprojkit-myst-extensions-end
 ]
 
 suppress_warnings = ["myst.header"]
@@ -57,73 +62,67 @@ suppress_warnings = ["myst.header"]
 todo_include_todos = True
 todo_link_only = True
 
+# pyprojkit-autodoc2-start
 autodoc2_packages = [
     "../src/trilium_alchemy",
 ]
+autodoc2_render_plugin = "pyprojkit.sphinx.MystRenderer"
+autodoc2_output_dir = "api"
 autodoc2_index_template = None
-autodoc2_render_plugin = "renderer.MystRenderer"
-autodoc2_output_dir = "build/autodoc2"
-autodoc2_module_all_regexes = [".*"]
+autodoc2_skip_module_regexes = [r".*\._.*"]
 autodoc2_hidden_objects = ["dunder", "private"]
 autodoc2_class_inheritance = True
 autodoc2_docstrings = "all"
-
-# TODO: this can be used to avoid some custom operations, but it would need
-# to be set after symbols are populated in db_fixup to avoid hard-coding
-# a long list here
-"""
-autodoc2_replace_annotations = [
-    ('trilium_alchemy.core.note.Note', 'Note')
-]
-"""
-
-# custom config to enable setting "all" and creating canonical mappings
-# TODO: need to discuss/submit PR
-autodoc2_db_fixup = env.db_fixup
-
-toc_object_entries_show_parents = "hide"
+# pyprojkit-autodoc2-end
 
 intersphinx_mapping = {
     "python": ("https://docs.python.org/3", None),
-    # "packaging": ("https://packaging.pypa.io/en/latest", None),
 }
-
-templates_path = ["_templates"]
-exclude_patterns: list[str] = []
 
 plantuml_jar = shutil.which(PLANTUML_JAR, os.F_OK | os.R_OK)
 graphvizdot = shutil.which("dot")
-assert plantuml_jar is not None
-assert graphvizdot is not None
+assert plantuml_jar is not None, f"{PLANTUML_JAR} not found on PATH"
+assert graphvizdot is not None, "dot (Graphviz) not found on PATH"
 
 plantuml = f'java -jar "{plantuml_jar}" -graphvizdot "{graphvizdot}"'
 plantuml_output_format = "svg_img"
 
 # -- Options for HTML output ---------------------------------------------------
-# https://www.sphinx-doc.org/en/master/usage/configuration.html#options-for-html-output
 
-# html_theme_options = {
-#    "announcement": "",
-# }
-
-html_baseurl = "https://mm21.github.com/trilium-alchemy/"
-
+# pyprojkit-html-start
+html_baseurl = "https://mm21.github.io/trilium-alchemy/"
 html_theme = "furo"
-
 html_title = f"{project} {release}"
+html_static_path = ["_static"]
+# pyprojkit-html-end
 
 html_theme_options = {
     "light_logo": "logo-light.svg",
     "dark_logo": "logo-dark.svg",
 }
 
-html_static_path = ["_static"]
-
-html_js_files = ["custom.js"]
-
 # -- Custom config -------------------------------------------------------------
 
 
-def setup(app):
-    app.connect("doctree-read", env.doctree_read)
-    app.add_css_file("custom.css")
+def add_decorator_docs(app: Sphinx):
+    """
+    Append descriptions of attributes and children added by decorators, such as
+    `@label`, to the docstrings of declarative notes. These are only known at runtime,
+    so they can't be found by autodoc2's static analysis.
+    """
+    heading = "*Added by decorators:*"
+    db = get_database(app.env)
+
+    for module in db.get_by_type("module"):
+        for item in db.get_children(module["full_name"], {"class"}):
+            name = item["full_name"].rpartition(".")[2]
+            if name.startswith("_") or heading in item["doc"]:
+                continue
+            cls = getattr(importlib.import_module(module["full_name"]), name)
+            if descriptions := getattr(cls, "_decorator_doc", None):
+                item["doc"] += "\n\n".join(["", heading, "\n".join(descriptions)])
+
+
+def setup(app: Sphinx):
+    # run after autodoc2 has analyzed the package
+    app.connect("builder-inited", add_decorator_docs, priority=900)

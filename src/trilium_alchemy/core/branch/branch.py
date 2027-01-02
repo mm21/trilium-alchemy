@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING, Any, Self, Sequence
+from typing import TYPE_CHECKING, Any, Self
 
 from alchemizer import WriteOnceDescriptor, assert_valid
 from trilium_client.exceptions import NotFoundException, ServiceException
@@ -413,4 +414,6 @@ class Branch(OrderedEntity[BranchModel, EtapiBranchModel]):
                 assert not (
                     branch._parent_obj is self._parent_obj
                     and branch._child_obj is self._child_obj
-                ), f"Multiple branches mapping parent {self._parent_obj.repr(safe=True, brief=True)} to child {self._child_obj.repr(safe=True, brief=True)}: {self!r}, {branch!r}"
+                ), (
+                    f"Multiple branches mapping parent {self._parent_obj.repr(safe=True, brief=True)} to child {self._child_obj.repr(safe=True, brief=True)}: {self!r}, {branch!r}"
+                )

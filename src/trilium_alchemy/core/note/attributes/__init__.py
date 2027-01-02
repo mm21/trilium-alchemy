@@ -3,7 +3,6 @@ __submodules__ = [
     "relations",
     "attributes",
 ]
-__canonical_children__: list[str] = []
 
 # isort: off
 # <AUTOGEN_INIT>
@@ -35,5 +34,3 @@ __all__ = [
     "InheritedAttributes",
 ]
 # </AUTOGEN_INIT>
-
-__canonical_syms__ = __all__

@@ -261,8 +261,8 @@ def test_extend(session: Session, note: Note):
         assert attr is note.attributes[i]
         assert attr is note.attributes.owned[i]
 
-        assert attr.name == f"label{i+1}"
-        assert attr.value == f"value{i+1}"
+        assert attr.name == f"label{i + 1}"
+        assert attr.value == f"value{i + 1}"
 
         if (i % 2) == 0:
             assert attr.inheritable is False

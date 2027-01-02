@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import contextlib
 import mimetypes
 import os
+from collections.abc import Iterable, Sequence
 from graphlib import TopologicalSorter
 from io import IOBase
 from pathlib import Path
-from typing import IO, TYPE_CHECKING, Any, Iterable, Self, Sequence, overload
+from typing import IO, TYPE_CHECKING, Any, Self, overload
 
 import requests
 from alchemizer import StatefulExtension, WriteOnceDescriptor, assert_valid
@@ -39,10 +41,8 @@ class AttachmentDriver(BaseDriver[EtapiAttachmentModel]):
         assert self.attachment.attachment_id
         model: EtapiAttachmentModel | None = None
 
-        try:
+        with contextlib.suppress(NotFoundException):
             model = self.session.api.get_attachment_by_id(self.attachment.attachment_id)
-        except NotFoundException:
-            pass
 
         return model
 
@@ -148,9 +148,9 @@ class AttachmentContent(StatefulExtension[EtapiAttachmentModel]):
             self._backing.blob = b""
             self._backing.digest = get_digest(self._backing.blob)
         else:
-            assert (
-                model.blob_id is not None
-            ), "Digest not provided in attachment model; please upgrade your Trilium version"
+            assert model.blob_id is not None, (
+                "Digest not provided in attachment model; please upgrade your Trilium version"
+            )
             self._backing.digest = model.blob_id
 
     def _teardown(self):
@@ -170,9 +170,9 @@ class AttachmentContent(StatefulExtension[EtapiAttachmentModel]):
         return blob
 
     def _set(self, blob: bytes):
-        assert isinstance(
-            blob, bytes
-        ), f"Attachment content must be bytes, got {type(blob)}"
+        assert isinstance(blob, bytes), (
+            f"Attachment content must be bytes, got {type(blob)}"
+        )
 
         self._working.blob = blob
         self._working.digest = get_digest(blob)
@@ -204,9 +204,9 @@ class AttachmentContent(StatefulExtension[EtapiAttachmentModel]):
 
         # generated ETAPI client only supports text, so make request manually
         response = requests.put(self._url, headers=headers, data=blob)
-        assert (
-            response.status_code == 204
-        ), f"PUT {self._url} response: {response.status_code}"
+        assert response.status_code == 204, (
+            f"PUT {self._url} response: {response.status_code}"
+        )
 
         self._backing = self._working
         self._working = BlobState()
@@ -325,8 +325,7 @@ class Attachment(OrderedEntity[AttachmentModel, EtapiAttachmentModel]):
 
         if not (resolved_mime == "image" or resolved_mime.startswith("image/")):
             raise ValueError(
-                f"Trilium only supports image attachments, got mime "
-                f"'{resolved_mime}'"
+                f"Trilium only supports image attachments, got mime '{resolved_mime}'"
             )
 
         self.role = role
@@ -502,9 +501,8 @@ class Attachment(OrderedEntity[AttachmentModel, EtapiAttachmentModel]):
     def _delete(self):
         super()._delete()
 
-        if self._note is not None:
-            if self in self._note.attachments:
-                self._note.attachments.remove(self)
+        if self._note is not None and self in self._note.attachments:
+            self._note.attachments.remove(self)
 
 
 class Attachments(BaseEntityList[Attachment]):
@@ -643,9 +641,9 @@ def _normalize_content(
     elif isinstance(content, (IO, IOBase)):
         # binary file handle: read bytes, derive name from .name if present
         blob = content.read()
-        assert isinstance(
-            blob, bytes
-        ), f"Attachment content must be binary, got {type(blob)}"
+        assert isinstance(blob, bytes), (
+            f"Attachment content must be binary, got {type(blob)}"
+        )
         name = getattr(content, "name", None)
         return blob, os.path.basename(name) if name else None
     elif isinstance(content, bytes):

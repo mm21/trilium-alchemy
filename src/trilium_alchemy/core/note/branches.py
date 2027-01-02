@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import itertools
-from collections.abc import MutableSequence, MutableSet, Sequence
-from typing import TYPE_CHECKING, AbstractSet, Any, Iterable, Iterator, overload
+from collections.abc import Iterable, Iterator, MutableSequence, MutableSet, Sequence
+from collections.abc import Set as AbstractSet
+from typing import TYPE_CHECKING, Any, overload
 
 from alchemizer import normalize_entities
 from trilium_client.models.note import Note as EtapiNoteModel
@@ -124,9 +125,9 @@ class ParentBranches(BaseEntitySet[Branch], BranchLookupMixin):
 
         parent_, prefix = normalize_tuple(parent)
 
-        assert isinstance(
-            parent_, Note
-        ), f"Unexpected type added to ParentBranches: {type(parent_)}"
+        assert isinstance(parent_, Note), (
+            f"Unexpected type added to ParentBranches: {type(parent_)}"
+        )
 
         if parent_ in self._note.parents:
             # already in parents
@@ -186,9 +187,9 @@ class ChildBranches(BaseEntityList[Branch], BranchLookupMixin):
 
         child_, prefix = normalize_tuple(child)
 
-        assert isinstance(
-            child_, Note
-        ), f"Unexpected type added to ChildBranches: {child_}, {type(child_)}"
+        assert isinstance(child_, Note), (
+            f"Unexpected type added to ChildBranches: {child_}, {type(child_)}"
+        )
 
         if child_ in self._note.children:
             # already in children

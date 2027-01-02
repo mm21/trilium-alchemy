@@ -44,25 +44,31 @@ TOKEN = "YmcEF6jAWOSv_98jMiIoXEuFHofPqffmjrzS8zOOiLm7Q1DwjS8641YA="
 session = Session(HOST, token=TOKEN)
 ```
 
-You can then interact with Trilium in various ways as documented in the {ref}`API <trilium_alchemy>`. For example, perform a note search to get todos:
+You can then interact with Trilium in various ways as documented in the {ref}`API <api>`. For example, perform a note search to get todos:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_clone_todo" part="search" show="code" -->
 ```python
 todo_list = session.search("#todo")
 ```
+<!-- pyprojkit-example-end -->
 
 Then [clone](https://docs.triliumnotes.org/user-guide/concepts/notes/cloning) them to today's [Day note](https://docs.triliumnotes.org/user-guide/advanced-usage/advanced-showcases/day-notes) using {obj}`Session.get_today_note`:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_clone_todo" part="clone" show="code" -->
 ```python
 today = session.get_today_note()
 
 today += todo_list
 ```
+<!-- pyprojkit-example-end -->
 
 When you're done making changes, don't forget to call {obj}`Session.flush` to commit them:
 
-```
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_clone_todo" part="flush" show="code" -->
+```python
 session.flush()
 ```
+<!-- pyprojkit-example-end -->
 
 ## Context manager
 
@@ -70,14 +76,15 @@ The {obj}`Session` implements a context manager, providing a clean way to locali
 
 For example:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_context" show="code" -->
 ```python
 with Session(HOST, token=TOKEN) as session:
-
     # create a new note under root
-    note = Note(title="My note", parents={session.root})
+    note = Note(title="My note", parents=session.root)
 
     # session.flush() will be invoked automatically
 ```
+<!-- pyprojkit-example-end -->
 
 This creates a new {obj}`Note` as a child of the root note, provided for convenience as {obj}`Session.root`.
 

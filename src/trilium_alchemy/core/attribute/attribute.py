@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import contextlib
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING, Literal, Self, Sequence
+from typing import TYPE_CHECKING, Literal, Self
 
 from alchemizer import WriteOnceDescriptor, assert_valid
 from trilium_client.exceptions import NotFoundException
@@ -30,10 +32,8 @@ class AttributeDriver(BaseDriver[EtapiAttributeModel]):
         assert self.attribute.attribute_id
         model: EtapiAttributeModel | None = None
 
-        try:
+        with contextlib.suppress(NotFoundException):
             model = self.session.api.get_attribute_by_id(self.attribute.attribute_id)
-        except NotFoundException:
-            pass
 
         return model
 
@@ -347,6 +347,5 @@ class BaseAttribute(OrderedEntity[AttributeModel, EtapiAttributeModel], ABC):
     def _delete(self):
         super()._delete()
 
-        if self._note is not None:
-            if self in self._note.attributes.owned:
-                self._note.attributes.owned.remove(self)
+        if self._note is not None and self in self._note.attributes.owned:
+            self._note.attributes.owned.remove(self)

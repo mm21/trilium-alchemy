@@ -176,9 +176,9 @@ class BaseSystemNote(BaseDeclarativeNote):
                     # validate
                     assert isinstance(attr_list, list)
                     for note_cls in attr_list:
-                        assert issubclass(
-                            note_cls, BaseDeclarativeNote
-                        ), f"Got unexpected class in note attribute '{attr}': {note_cls} {type(note_cls)}"
+                        assert issubclass(note_cls, BaseDeclarativeNote), (
+                            f"Got unexpected class in note attribute '{attr}': {note_cls} {type(note_cls)}"
+                        )
 
                         notes.append(note_cls(session=self.session))
 

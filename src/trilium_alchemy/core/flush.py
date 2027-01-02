@@ -4,8 +4,9 @@ Implements Trilium-specific handling of flush.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING, Iterable
+from typing import TYPE_CHECKING
 
 from alchemizer import State
 
@@ -47,10 +48,12 @@ def check_refresh_ordering(dirty_set: set[BaseEntity]) -> set[Note]:
     notes: set[Note] = set()
 
     for entity in dirty_set:
-        if isinstance(entity, Branch):
-            if entity._model.is_field_changed("note_position"):
-                if not entity.parent._is_delete:
-                    notes.add(entity.parent)
+        if (
+            isinstance(entity, Branch)
+            and entity._model.is_field_changed("note_position")
+            and not entity.parent._is_delete
+        ):
+            notes.add(entity.parent)
 
     return notes
 
@@ -88,7 +91,7 @@ def count_entities(entities: Iterable[BaseEntity]) -> dict[str, int]:
     """
     Return a mapping of entity type name to the number of entities of that type.
     """
-    counts = {name: 0 for name in _ENTITY_TYPE_NAMES}
+    counts: dict[str, int] = dict.fromkeys(_ENTITY_TYPE_NAMES, 0)
     for entity in entities:
         counts[_get_type_name(entity)] += 1
     return counts
@@ -99,7 +102,9 @@ def get_summary(entities: Iterable[BaseEntity]) -> str:
     Return a brief summary of how many entities are in each state.
     """
     states = (State.CREATE, State.UPDATE, State.DELETE)
-    index = {name: {state: 0 for state in states} for name in _ENTITY_TYPE_NAMES}
+    index: dict[str, dict[State, int]] = {
+        name: dict.fromkeys(states, 0) for name in _ENTITY_TYPE_NAMES
+    }
 
     for entity in entities:
         index[_get_type_name(entity)][entity._state] += 1

@@ -18,7 +18,6 @@ __all__ = [
     "OwnedLabels",
     "InheritedLabels",
 ]
-__canonical_syms__: list[str] = []
 
 
 class BaseReadableLabelMixin(AttributeListMixin[Label]):

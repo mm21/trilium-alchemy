@@ -4,7 +4,7 @@
 ```{toctree}
 :hidden:
 
-../build/autodoc2/trilium_alchemy/trilium_alchemy
+../api/trilium_alchemy/trilium_alchemy
 ```
 
 This package provides:

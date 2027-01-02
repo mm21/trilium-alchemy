@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import itertools
 from abc import abstractmethod
-from collections.abc import MutableSequence, Sequence
+from collections.abc import Iterable, Iterator, MutableSequence, Sequence
 from typing import (
     TYPE_CHECKING,
     Any,
-    Iterable,
-    Iterator,
     overload,
 )
 
@@ -96,7 +94,7 @@ class AttributeListMixin[AttributeT: BaseAttribute]:
                 attr = attrs.pop()
                 attr.delete()
 
-        for attr, val in zip(attrs, vals):
+        for attr, val in zip(attrs, vals, strict=False):
             setattr(attr, self._value_name, val)
             attr.inheritable = inheritable
 

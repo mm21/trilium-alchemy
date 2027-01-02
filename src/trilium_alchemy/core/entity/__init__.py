@@ -11,5 +11,3 @@ from .types import (
 
 __all__ = ["BaseEntity", "State"]
 # </AUTOGEN_INIT>
-
-__canonical_syms__ = __all__

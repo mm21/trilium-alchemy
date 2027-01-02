@@ -37,9 +37,7 @@ def dump_note(
     updated = False
 
     # collect files/folders in destination besides meta.yaml
-    extra_paths: list[Path] = [
-        p for p in dest_dir.iterdir() if not p.name == META_FILENAME
-    ]
+    extra_paths: list[Path] = [p for p in dest_dir.iterdir() if p.name != META_FILENAME]
 
     # ensure there are no unexpected contents in destination
     if not all(

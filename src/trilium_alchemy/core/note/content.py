@@ -117,9 +117,9 @@ class Content(NoteStatefulExtension):
             self._backing.digest = get_digest(self._backing.blob)
         else:
             # get digest from model, only fetch content if accessed by user
-            assert (
-                model.blob_id is not None
-            ), f"Digest not provided in note model; please upgrade your Trilium version"
+            assert model.blob_id is not None, (
+                "Digest not provided in note model; please upgrade your Trilium version"
+            )
             self._backing.digest = model.blob_id
 
     def _teardown(self):
@@ -218,9 +218,9 @@ class Content(NoteStatefulExtension):
         # generated ETAPI client only supports text, so make request manually
         response = requests.put(self._url, headers=headers, data=bytes_blob)
 
-        assert (
-            response.status_code == 204
-        ), f"PUT {self._url} response: {response.status_code}"
+        assert response.status_code == 204, (
+            f"PUT {self._url} response: {response.status_code}"
+        )
 
         self._backing = self._working
         self._working = BlobState()

@@ -6,10 +6,11 @@ import hashlib
 import logging
 import string
 from abc import ABCMeta
-from collections.abc import Iterable
+from collections.abc import Generator, Iterable, Sequence
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from pathlib import Path
-from typing import IO, AbstractSet, Any, Generator, Literal, Self, Sequence, cast
+from typing import IO, Any, Literal, Self, cast
 
 import requests
 from alchemizer import assert_valid, normalize_entities
@@ -287,9 +288,9 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
                 "template": template,
             }
             fields_err = [k for k, v in fields_check.items() if v is not None]
-            assert (
-                len(fields_err) == 0
-            ), f"Attempt to set fields when note already initialized: {fields_err}"
+            assert len(fields_err) == 0, (
+                f"Attempt to set fields when note already initialized: {fields_err}"
+            )
 
             return
 
@@ -326,9 +327,9 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
 
             # if passed by user, validate
             if mime is not None:
-                assert (
-                    mime == mime_
-                ), f"Got invalid mime '{mime}' from user for note '{title}' of type '{note_type}', expected '{mime_}'"
+                assert mime == mime_, (
+                    f"Got invalid mime '{mime}' from user for note '{title}' of type '{note_type}', expected '{mime_}'"
+                )
 
             return mime_
 
@@ -466,9 +467,9 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
 
         :raises KeyError: No such attribute
         """
-        assert isinstance(
-            name, str
-        ), f"Invalid type for label name: {name} ({type(name)})"
+        assert isinstance(name, str), (
+            f"Invalid type for label name: {name} ({type(name)})"
+        )
 
         attr = self.labels.owned.get(name)
 
@@ -484,12 +485,12 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         :param name: Label name
         :param val: Label value
         """
-        assert isinstance(
-            name, str
-        ), f"Invalid type for label name: {name} ({type(name)})"
-        assert isinstance(
-            value, str
-        ), f"Invalid type for label value: {value} ({type(value)})"
+        assert isinstance(name, str), (
+            f"Invalid type for label name: {name} ({type(name)})"
+        )
+        assert isinstance(value, str), (
+            f"Invalid type for label value: {value} ({type(value)})"
+        )
         self.labels.owned.set_value(name, value)
 
     def __contains__(self, label: str) -> bool:
@@ -841,9 +842,9 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         :param export_format: Format of exported HTML notes
         :param overwrite: Whether to overwrite destination path if it exists
         """
-        assert (
-            self.note_id is not None
-        ), f"Source note {self.repr(brief=True)} must have a note_id for export"
+        assert self.note_id is not None, (
+            f"Source note {self.repr(brief=True)} must have a note_id for export"
+        )
         assert export_format in {"html", "markdown"}
 
         dest_file_norm = dest_file if isinstance(dest_file, Path) else Path(dest_file)
@@ -881,9 +882,9 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
 
         src_file_norm = src_file if isinstance(src_file, Path) else Path(src_file)
 
-        assert (
-            self.note_id is not None
-        ), f"Destination note {self.repr(brief=True)} must have a note_id for import"
+        assert self.note_id is not None, (
+            f"Destination note {self.repr(brief=True)} must have a note_id for import"
+        )
 
         zip_file: bytes
 
@@ -925,7 +926,7 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         Flush note along with its owned attributes.
         """
         # collect set of entities
-        flush_set: set[BaseEntity] = {attr for attr in self.attributes.owned}
+        flush_set: set[BaseEntity] = set(self.attributes.owned)
 
         # include attachments (current and pending-delete) only if already
         # materialized, to avoid fetching them from the server on every flush
@@ -1068,7 +1069,7 @@ class Note(BaseEntity[NoteModel, EtapiNoteModel]):
         self.note_type = src.note_type
         self.mime = src.mime
 
-        existing_children: list[Branch] = [b for b in self.branches.children]
+        existing_children: list[Branch] = list(self.branches.children)
         new_children: list[Branch] = []
 
         def find_child(src_child: Note) -> Branch | None:
@@ -1158,7 +1159,7 @@ class CopyContext:
     note_map: dict[int, Note]
 
     def __init__(self):
-        self.note_map = dict()
+        self.note_map = {}
 
     def copy(self, note: Note, deep: bool = False) -> Note:
         # check if we already made a copy of this note
@@ -1249,12 +1250,12 @@ def _normalize_template(
     if isinstance(template, ABCMeta):
         # have class
 
-        assert issubclass(
-            template_cls, BaseDeclarativeNote
-        ), f"Template target must be a subclass of BaseDeclarativeNote, got {template_cls}"
-        assert (
-            template_cls._is_singleton()
-        ), f"Template target must be singleton class, got {template_cls}"
+        assert issubclass(template_cls, BaseDeclarativeNote), (
+            f"Template target must be a subclass of BaseDeclarativeNote, got {template_cls}"
+        )
+        assert template_cls._is_singleton(), (
+            f"Template target must be singleton class, got {template_cls}"
+        )
 
         # instantiate target
         target = template_cls(session=session)
@@ -1262,9 +1263,9 @@ def _normalize_template(
         # have instance
         target = cast(Note, template)
 
-    assert isinstance(
-        target, Note
-    ), f"Template target must be a Note, have {type(target)}"
+    assert isinstance(target, Note), (
+        f"Template target must be a Note, have {type(target)}"
+    )
 
     return Relation(
         "template",

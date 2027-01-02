@@ -19,10 +19,12 @@ For a fully-featured example of a note hierarchy designed using this approach, s
 
 The basic technique is to subclass {obj}`BaseDeclarativeNote`:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_declarative" show="code" -->
 ```python
 class MyNote(BaseDeclarativeNote):
     pass
 ```
+<!-- pyprojkit-example-end -->
 
 When you subclass {obj}`BaseDeclarativeNote`, you're saying that attributes and child branches will be maintained by the class definition itself. Therefore any existing attributes or children will be deleted or modified to reflect the class.
 
@@ -37,6 +39,7 @@ Set the corresponding {obj}`Note` fields upon instantiation by setting attribute
 
 For example:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_declarative_fields" show="code" -->
 ```python
 class MyNote(BaseDeclarativeNote):
     title_ = "My title"
@@ -44,25 +47,31 @@ class MyNote(BaseDeclarativeNote):
     mime_ = "text/html"
     content_ = "<p>Hello, world!</p>"
 ```
+<!-- pyprojkit-example-end -->
 
 ## Adding attributes
 
 To add attributes, use the decorators {obj}`label` and {obj}`relation`:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_declarative_attributes" show="code" -->
 ```python
 class Root(BaseDeclarativeNote):
     note_id_ = "root"
+
 
 @label("myLabel")
 @relation("myRelation", Root)
 class MyNote(BaseDeclarativeNote):
     pass
 
+
 my_note = MyNote()
 ```
+<!-- pyprojkit-example-end -->
 
 This is equivalent to the following imperative approach:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_imperative_attributes" show="code" -->
 ```python
 my_note = Note(title="MyNote")
 my_note += [
@@ -70,15 +79,18 @@ my_note += [
     Relation("myRelation", Note(note_id="root")),
 ]
 ```
+<!-- pyprojkit-example-end -->
 
 ### Icon helper
 
 To set an icon (label `#iconClass`), simply set the `icon` attribute:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_declarative_icon" show="code" -->
 ```python
 class MyTask(BaseDeclarativeNote):
     icon = "bx bx-task"
 ```
+<!-- pyprojkit-example-end -->
 
 ### Promoted attributes
 
@@ -86,6 +98,7 @@ A special type of label is one which defines a [promoted attribute](https://docs
 
 The following creates a workspace template with an icon and a few promoted attributes:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_promoted_attributes" show="code" -->
 ```python
 @label("person")
 @label_def("altName", multi=True)
@@ -95,6 +108,7 @@ The following creates a workspace template with an icon and a few promoted attri
 class Person(BaseWorkspaceTemplateNote):
     icon = "bx bxs-user-circle"
 ```
+<!-- pyprojkit-example-end -->
 
 ![Screenshot](images/template-screenshot.png)
 
@@ -104,27 +118,36 @@ Use `alias` to show a friendlier name in the UI, e.g. `@label_def("altName", ali
 
 Use {obj}`children` or {obj}`child` to add children:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_declarative_children" show="code" -->
 ```python
 class Child1(BaseDeclarativeNote):
     pass
+
+
 class Child2(BaseDeclarativeNote):
     pass
+
+
 class Child3(BaseDeclarativeNote):
     pass
 
-@children( # implicit branch prefix
-    Child1, 
+
+@children(  # implicit branch prefix
+    Child1,
     (Child2, "My prefix"),
-) 
-@child(Child3, prefix="My prefix", expanded=True) # explicit branch params
+)
+@child(Child3, prefix="My prefix", expanded=True)  # explicit branch params
 class Parent(BaseDeclarativeNote):
     pass
 
+
 my_note = Parent()
 ```
+<!-- pyprojkit-example-end -->
 
 This is equivalent to the following imperative approach:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_imperative_children" show="code" -->
 ```python
 my_note = Note(title="Parent")
 my_note += [
@@ -133,6 +156,7 @@ my_note += [
     Branch(child=Note(title="Child3"), prefix="My prefix", expanded=True),
 ]
 ```
+<!-- pyprojkit-example-end -->
 
 ## Mixin subclasses
 
@@ -140,29 +164,35 @@ Sometimes you want to logically group and reuse attributes and/or children, but 
 
 The basic technique is to subclass {obj}`BaseDeclarativeMixin`:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_mixin" part="mixin" show="code" -->
 ```python
 @label("sorted")
 class SortedMixin(BaseDeclarativeMixin):
     pass
 ```
+<!-- pyprojkit-example-end -->
 
 Now you can simply inherit from this mixin if you want a note's children to be sorted:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_mixin" part="note" show="code" -->
 ```python
 class MySortedNote(BaseDeclarativeNote, SortedMixin):
     pass
 ```
+<!-- pyprojkit-example-end -->
 
 ## Setting content from file
 
 Set note content from a file by setting {obj}`BaseDeclarativeNote.content_file`:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_content_file" show="code" -->
 ```python
 class MyFrontendScript(BaseDeclarativeNote):
     note_type_ = "code"
     mime_ = "application/javascript;env=frontend"
     content_file = "assets/myFrontendScript.js"
 ```
+<!-- pyprojkit-example-end -->
 
 The filename is relative to the package or subpackage the class is defined in. Currently accessing parent paths (`".."`) is not supported.
 
@@ -184,12 +214,14 @@ When {obj}`BaseDeclarativeNote.singleton` is set, the note's `note_id` is genera
 
 The following creates a template note for a task:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_singleton" show="code" -->
 ```python
 @label("template")
 @label("iconClass", "bx bx-task")
 class Task(BaseDeclarativeNote):
     singleton = True
 ```
+<!-- pyprojkit-example-end -->
 
 ### Setting `idempotent`
 
@@ -197,6 +229,7 @@ When {obj}`BaseDeclarativeNote.idempotent` is set, the class name (not fully qua
 
 It uses the same hash algorithm used by {obj}`BaseDeclarativeNote.singleton`.
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_idempotent" show="code" -->
 ```python
 # note_id won't change if we move the class to a different module
 @label("template")
@@ -204,6 +237,7 @@ It uses the same hash algorithm used by {obj}`BaseDeclarativeNote.singleton`.
 class Task(BaseDeclarativeNote):
     idempotent = True
 ```
+<!-- pyprojkit-example-end -->
 
 ### Setting `note_id_seed`
 
@@ -211,6 +245,7 @@ When {obj}`BaseDeclarativeNote.note_id_seed` is set, the provided value is hashe
 
 It uses the same hash algorithm used by {obj}`BaseDeclarativeNote.singleton` and {obj}`BaseDeclarativeNote.idempotent`.
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_note_id_seed" show="code" -->
 ```python
 # note_id won't change if we rename the class or move it to a different module
 @label("template")
@@ -218,15 +253,18 @@ It uses the same hash algorithm used by {obj}`BaseDeclarativeNote.singleton` and
 class Task(BaseDeclarativeNote):
     note_id_seed = "Task"
 ```
+<!-- pyprojkit-example-end -->
 
 ### Setting `note_id`
 
 When {obj}`BaseDeclarativeNote.note_id_` is set, the provided value is used as {obj}`Note.note_id` directly.
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_note_id" show="code" -->
 ```python
 class MyNote(BaseDeclarativeNote):
     note_id_ = "my_note_id"
 ```
+<!-- pyprojkit-example-end -->
 
 ### Passing `note_id`
 
@@ -244,18 +282,23 @@ You can declaratively add a relation to another note, as long as the target note
 
 For example, to create a `~template` relation:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_declarative_relation" part="declare" show="code" -->
 ```python
 @relation("template", Task)
-class TaskInstance(BaseDeclarativeNote): pass
+class TaskInstance(BaseDeclarativeNote):
+    pass
 ```
+<!-- pyprojkit-example-end -->
 
 Now you can create a task by simply instantiating `TaskInstance`, and it will automatically have `~template=Task`.
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_declarative_relation" part="create" show="code" -->
 ```python
 my_task = TaskInstance()
 
 assert my_task.relations.get_target("template") is Task()
 ```
+<!-- pyprojkit-example-end -->
 
 ## Custom initializer to add attributes and children
 
@@ -269,19 +312,18 @@ These APIs are required for singleton notes to generate a deterministic id for a
 
 For example, a mixin which provides a convenient way to set an attribute `#myLabel` to a given value:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_custom_init" show="code" -->
 ```python
 class MyMixin(BaseDeclarativeMixin):
-
     my_label: str | None = None
     """
-    If set, add label `myLabel` with provided value.
-    """
+        If set, add label `myLabel` with provided value.
+        """
 
-    def init(self, attributes: list[Attribute], children: list[Branch]):
+    def init(self, attributes: list[BaseAttribute], children: list[Branch]):
         if self.my_label is not None:
-            attributes.append(
-                self.create_declarative_label("myLabel", self.my_label)
-            )
+            attributes.append(self.create_declarative_label("myLabel", self.my_label))
+
 
 class MyNote(BaseDeclarativeNote, MyMixin):
     """
@@ -290,9 +332,11 @@ class MyNote(BaseDeclarativeNote, MyMixin):
 
     my_label = "my-label-value"
 
+
 my_note = MyNote()
 assert my_note["myLabel"] == "my-label-value"
 ```
+<!-- pyprojkit-example-end -->
 
 (leaf-notes)=
 ## Leaf notes
@@ -301,6 +345,7 @@ If you design a note hierarchy using this approach, you might want to designate 
 
 For example, this would be necessary for a list of contacts:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_leaf" show="code" -->
 ```python
 @label("sorted")
 class Contacts(BaseDeclarativeNote):
@@ -308,6 +353,7 @@ class Contacts(BaseDeclarativeNote):
     singleton = True
     leaf = True
 ```
+<!-- pyprojkit-example-end -->
 
 Now, assuming it has been placed in your hierarchy, you can access your contact list by simply instantiating `Contacts`.
 

@@ -186,7 +186,7 @@ def test_child_extend(session: Session, note: Note):
     count = 0
     for child in note.children:
         assert isinstance(child, Note)
-        assert child.title == f"note{count+2}"
+        assert child.title == f"note{count + 2}"
         count += 1
 
     assert count == 3
@@ -194,7 +194,7 @@ def test_child_extend(session: Session, note: Note):
     # iteration by index
     for i in range(len(note.children)):
         child = note.children[i]
-        assert child.title == f"note{i+2}"
+        assert child.title == f"note{i + 2}"
 
     session.flush()
 

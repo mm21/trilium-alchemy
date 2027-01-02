@@ -2,7 +2,7 @@
 
 [project]
 authors = [
-  {name = "mm21", email = "mm21.dev@gmail.com"}
+  { name = "mm21", email = "mm21.dev@gmail.com" }
 ]
 classifiers = [
   # Get the list of trove classifiers here: https://pypi.org/classifiers/
@@ -27,7 +27,7 @@ dependencies = [
   "typecraft>=0.4.2",
   "typer>=0.29.3"
 ]
-description = "Python SDK and CLI toolkit for Trilium Notes"
+description = "Python SDK and CLI toolkit for Trilium Notes"  # pyprojkit-managed
 license = "AGPL-3.0-only"
 name = "trilium-alchemy"
 readme = "README.pypi.md"
@@ -38,23 +38,16 @@ version = "0.11.2"
 trilium-alchemy = "trilium_alchemy.tools.cli.main:run"
 
 [project.urls]
-documentation = "https://mm21.github.io/trilium-alchemy/"
+documentation = "https://mm21.github.io/trilium-alchemy/"  # pyprojkit-managed
 homepage = "https://github.com/mm21/trilium-alchemy"
 
 [dependency-groups]
 dev = [
-  "furo>=2024.1.29",
-  "myst-parser>=4.0.0",
   "pexpect>=4.9.0,<5",
-  "pyprojkit[all]>=0.9.0,<0.10.0",
+  "pyprojkit[all]>=0.11.0,<0.12.0",
   "pytest-dependency>=0.6.1,<0.7.0",
-  "sphinx>=8.0",
-  "sphinx-autodoc2 @ git+https://github.com/mm21/sphinx-autodoc2.git",
-  "sphinx-better-fieldlist>=0.2.0,<0.3.0 ; python_full_version >= '3.13'",
-  "sphinx-copybutton>=0.5.2,<0.6.0",
   "sphinxcontrib-plantuml>=0.25,<0.26",
   "sphinxcontrib-typer>=0.10.0,<0.11.0",
-  "types-docutils>=0.23.0.20260923",
   "types-pexpect>=4.9.0.20260518",
   "types-pyyaml>=6.0.12.20260906",
   "types-requests>=2.31.0.8,<3"
@@ -62,21 +55,7 @@ dev = [
 
 [build-system]
 build-backend = "uv_build"  # pyprojkit-tracked
-requires = ["uv_build>=0.13.5,<0.14.0"]  # pyprojkit-tracked
-
-[tool.autoflake]
-in_place = true  # pyprojkit-managed
-recursive = true  # pyprojkit-managed
-remove-all-unused-imports = true  # pyprojkit-managed
-remove-unused-variables = true  # pyprojkit-managed
-
-[tool.black]
-quiet = true  # pyprojkit-managed
-target-version = [
-  "py312",
-  "py313",
-  "py314"
-]  # pyprojkit-managed
+requires = ["uv_build>=0.14.0,<0.15.0"]  # pyprojkit-tracked
 
 [tool.coverage.report]
 exclude_lines = [
@@ -97,10 +76,6 @@ summary-on-own-line = true  # pyprojkit-managed
 dep_file = "__cache__/.doit.db"  # pyprojkit-managed
 verbosity = 2  # pyprojkit-managed
 
-[tool.isort]
-profile = "black"  # pyprojkit-managed
-quiet = true  # pyprojkit-managed
-
 [tool.mypy]
 check_untyped_defs = true  # pyprojkit-managed
 python_version = "3.12"  # pyprojkit-managed
@@ -112,10 +87,34 @@ envdir = "__cache__/nox"  # pyprojkit-managed
 [tool.pyright]
 pythonVersion = "3.12"  # pyprojkit-managed
 
-[tool.pytest.ini_options]
-addopts = "--import-mode=importlib -s -v -rA"  # pyprojkit-managed
+[tool.pytest]
+addopts = [
+  "--import-mode=importlib",
+  "-v",
+  "-rap"
+]  # pyprojkit-managed
 cache_dir = "__cache__/pytest"  # pyprojkit-managed
 testpaths = ["test"]  # pyprojkit-managed
+
+[tool.ruff]
+cache-dir = "__cache__/ruff"  # pyprojkit-managed
+
+[tool.ruff.lint]
+select = [
+  "I",
+  "F",
+  "UP",
+  "B",
+  "C4",
+  "SIM"
+]  # pyprojkit-managed
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["typer.Argument", "typer.Option"]
+
+[tool.ruff.lint.per-file-ignores]
+# star imports of trilium_alchemy, file handles passed to it
+"test/**" = ["F403", "F405", "SIM115"]
 
 [tool.tomlsort]
 sort_first = [

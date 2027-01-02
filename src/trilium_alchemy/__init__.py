@@ -3,7 +3,6 @@ TriliumAlchemy: an SDK and CLI toolkit for Trilium Notes.
 """
 
 __submodules__ = ["core", "lib"]
-__canonical_children__ = __submodules__
 
 # isort: off
 # <AUTOGEN_INIT>

@@ -13,9 +13,9 @@ This section describes how to work with notes imperatively, i.e. by performing s
 
 Following is a brief, self-explanatory example of what will be covered:
 
+<!-- pyprojkit-example-start test="test/examples/test_docs.py::test_task" show="code" -->
 ```python
 with Session(HOST, token=TOKEN) as session:
-    
     # lookup task template
     task_template = session.search("#template #task")[0]
 
@@ -28,3 +28,4 @@ with Session(HOST, token=TOKEN) as session:
     today = session.get_today_note()
     today += task
 ```
+<!-- pyprojkit-example-end -->

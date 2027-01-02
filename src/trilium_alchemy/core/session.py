@@ -7,15 +7,15 @@ from __future__ import annotations
 import datetime
 import json
 import logging
+from collections.abc import Generator, Iterable
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
-from typing import TYPE_CHECKING, Generator, Iterable, Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 
 import requests
-from alchemizer import BaseSession
+from alchemizer import BaseSession, State
 from alchemizer import SessionContainer as _SessionContainer
-from alchemizer import State
 from trilium_client.api.default_api import DefaultApi
 from trilium_client.api_client import ApiClient
 from trilium_client.configuration import Configuration
@@ -128,9 +128,9 @@ class Session(BaseSession["BaseEntity"]):
 
         if token is None:
             # get token from password
-            assert (
-                password is not None
-            ), "Either token or password is required to connect to Trilium"
+            assert password is not None, (
+                "Either token or password is required to connect to Trilium"
+            )
 
             # get token from password
             token = Session.login(host, password)
@@ -396,9 +396,9 @@ class Session(BaseSession["BaseEntity"]):
             data=request_model.model_dump_json(),
         )
 
-        assert (
-            response.status_code == 201
-        ), f"Login attempt returned status code {response.status_code}"
+        assert response.status_code == 201, (
+            f"Login attempt returned status code {response.status_code}"
+        )
 
         response_model = Login201Response.model_validate(json.loads(response.text))
 

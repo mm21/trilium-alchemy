@@ -2,8 +2,8 @@ import datetime
 import logging
 import os
 import sys
+from collections.abc import Generator
 from pathlib import Path
-from typing import Generator
 
 import dotenv
 import pytest
@@ -24,6 +24,10 @@ from trilium_alchemy import (
 from trilium_alchemy.core.attribute import BaseAttribute
 from trilium_alchemy.core.entity import BaseEntity
 
+from .server import ServerError, TriliumServer
+
+pytest_plugins = ["pyprojkit.pytest"]
+
 # enable import of modules in test folder
 sys.path.insert(0, os.getcwd())
 
@@ -31,19 +35,15 @@ logging.basicConfig(level=logging.WARNING)
 
 dotenv.load_dotenv()
 
-# need all of these to run all tests
-assert "TRILIUM_ALCHEMY_HOST" in os.environ
-assert "TRILIUM_ALCHEMY_TOKEN" in os.environ
-assert "TRILIUM_ALCHEMY_PASSWORD" in os.environ
-assert "TRILIUM_ALCHEMY_DATA_DIR" in os.environ  # to confirm backup was created
+ENV_PREFIX = "TRILIUM_ALCHEMY_"
 
-HOST = os.environ["TRILIUM_ALCHEMY_HOST"]
-TOKEN = os.environ["TRILIUM_ALCHEMY_TOKEN"]
-PASSWORD = os.environ["TRILIUM_ALCHEMY_PASSWORD"]
-
-DATA_DIR = Path(os.environ["TRILIUM_ALCHEMY_DATA_DIR"])
-DB_PATH = DATA_DIR / "document.db"
-BACKUP_PATH = DATA_DIR / "backup"
+# set upon session start, before test modules are imported
+HOST: str
+TOKEN: str
+PASSWORD: str
+DB_PATH: Path
+BACKUP_PATH: Path
+DATA_DIR: Path
 
 MARKERS = [
     "auto_flush",
@@ -65,6 +65,42 @@ MARKERS = [
 def pytest_configure(config: Config):
     for marker in MARKERS:
         config.addinivalue_line("markers", marker)
+
+
+def pytest_sessionstart(session: pytest.Session):
+    """
+    Get connection settings from the environment or `.env` file if there are any, else
+    start a disposable Trilium instance which is removed upon exit.
+    """
+    global HOST, TOKEN, PASSWORD, DATA_DIR, DB_PATH, BACKUP_PATH
+
+    if not any(name.startswith(ENV_PREFIX) for name in os.environ):
+        server = TriliumServer()
+        try:
+            server.start()
+        except ServerError as e:
+            pytest.exit(
+                f"Failed to start a Trilium instance for testing: {e}\n"
+                "Install docker, or set the variables in .env.example to use an "
+                "existing disposable instance.",
+                returncode=pytest.ExitCode.USAGE_ERROR,
+            )
+        session.config.add_cleanup(server.stop)
+        os.environ.update(server.env)
+
+    # need all of these to run all tests
+    assert "TRILIUM_ALCHEMY_HOST" in os.environ
+    assert "TRILIUM_ALCHEMY_TOKEN" in os.environ
+    assert "TRILIUM_ALCHEMY_PASSWORD" in os.environ
+    assert "TRILIUM_ALCHEMY_DATA_DIR" in os.environ  # to confirm backup was created
+
+    HOST = os.environ["TRILIUM_ALCHEMY_HOST"]
+    TOKEN = os.environ["TRILIUM_ALCHEMY_TOKEN"]
+    PASSWORD = os.environ["TRILIUM_ALCHEMY_PASSWORD"]
+
+    DATA_DIR = Path(os.environ["TRILIUM_ALCHEMY_DATA_DIR"])
+    DB_PATH = DATA_DIR / "document.db"
+    BACKUP_PATH = DATA_DIR / "backup"
 
 
 def pytest_collection_modifyitems(config: Config, items: list[Item]):
@@ -176,10 +212,7 @@ def session(request) -> Generator[Session, None, None]:
     Also allows each test to create its own session by default, but a default session
     can be specified by using `@mark.default_session`.
     """
-    if request.node.get_closest_marker("default_session"):
-        default = True
-    else:
-        default = False
+    default = bool(request.node.get_closest_marker("default_session"))
 
     session = create_session(default=default)
 
@@ -252,10 +285,7 @@ def label(request: FixtureRequest, session: Session, note: Note):
 
     name = marker.args[0]
 
-    if len(marker.args) > 1:
-        value = marker.args[1]
-    else:
-        value = ""
+    value = marker.args[1] if len(marker.args) > 1 else ""
 
     model = create_label(session.api, note, name, value)
 
@@ -344,10 +374,7 @@ def temp_file(request: FixtureRequest, tmp_path: Path):
 
     file_path = tmp_path / "temp.txt"
 
-    if isinstance(content, str):
-        mode = "w"
-    else:
-        mode = "wb"
+    mode = "w" if isinstance(content, str) else "wb"
 
     with file_path.open(mode) as fh:
         fh.write(content)
@@ -420,7 +447,7 @@ def create_note_fixture(request: FixtureRequest, session: Session, fixture_name:
     # mapping of attribute name to number of attributes
     # (just in case there are multiple attributes with same name,
     # each will get a unique id)
-    name_dict: dict[str, int] = dict()
+    name_dict: dict[str, int] = {}
     position = 10
 
     # create attributes
@@ -431,10 +458,7 @@ def create_note_fixture(request: FixtureRequest, session: Session, fixture_name:
 
         name = args[0]
 
-        if len(args) > 1:
-            value = args[1]
-        else:
-            value = ""
+        value = args[1] if len(args) > 1 else ""
 
         if "type" in kwargs:
             attribute_type = kwargs["type"]
@@ -443,10 +467,7 @@ def create_note_fixture(request: FixtureRequest, session: Session, fixture_name:
             # default to label
             attribute_type = "label"
 
-        if "inheritable" in kwargs:
-            is_inheritable = kwargs["inheritable"]
-        else:
-            is_inheritable = False
+        is_inheritable = kwargs.get("inheritable", False)
 
         # get index of this attribute (nth attribute with this name)
         if name in name_dict:
@@ -503,10 +524,7 @@ def clean_note(api: DefaultApi, note_id: str):
     assert note.attributes is not None
 
     # reset title/type/mime
-    if note_id == "root":
-        title = note_id
-    else:
-        title = ""
+    title = note_id if note_id == "root" else ""
     api.patch_note_by_id(
         note_id, EtapiNoteModel(title=title, type="text", mime="text/html")
     )
@@ -729,9 +747,9 @@ def compare_folders(dir1: Path, dir2: Path):
     dir1_files = list(collect_files(dir1))
     dir2_files = list(collect_files(dir2))
 
-    assert set(dir1_files) == set(
-        dir2_files
-    ), f"Directories do not contain the same files: dir1='{dir1}', dir2='{dir2}'"
+    assert set(dir1_files) == set(dir2_files), (
+        f"Directories do not contain the same files: dir1='{dir1}', dir2='{dir2}'"
+    )
 
     files = sorted(dir1_files)
 
