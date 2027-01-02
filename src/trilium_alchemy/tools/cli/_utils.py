@@ -154,10 +154,10 @@ def format_file_datetime(dt: datetime.datetime) -> str:
 def format_seconds(
     dt: datetime.datetime | datetime.timedelta, decimal_point: str = "."
 ) -> str:
-    seconds, microseconds = (
-        (dt.second, dt.microsecond)
+    seconds = (
+        dt.second + dt.microsecond / 1e6
         if isinstance(dt, datetime.datetime)
-        else (dt.seconds, dt.microseconds)
+        else dt.total_seconds()
     )
 
-    return str(round(seconds + microseconds / 1e6, 3)).replace(".", decimal_point)
+    return str(round(seconds, 3)).replace(".", decimal_point)

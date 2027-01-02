@@ -281,6 +281,26 @@ def test_db_errors(
         _run(request, [*db, "backup"], 1)
 
 
+@pytest.mark.parametrize("age", [60, 24 * 60 * 60 + 1])
+def test_db_stale_backup(
+    request: FixtureRequest,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    age: int,
+):
+    """
+    Verification fails if there's only a backup written previously.
+    """
+    monkeypatch.delenv("TRILIUM_ALCHEMY_DATA_DIR")
+    backup_path = tmp_path / "backup" / "backup-now.db"
+    backup_path.parent.mkdir()
+    backup_path.write_bytes(b"")
+    mod_time = time.time() - age
+    os.utime(backup_path, (mod_time, mod_time))
+
+    _run(request, ["db", "--data-dir", tmp_path, "backup", "--verify"], 1)
+
+
 @pytest.mark.slow
 def test_db(
     request: FixtureRequest,
